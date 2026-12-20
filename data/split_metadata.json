@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-20T11:35:41.388500Z",
+  "source_csv": "paysim.csv",
+  "dataset": {
+    "name": "PaySim",
+    "n_rows": 6362620,
+    "n_fraud": 8213,
+    "fraud_rate": 0.001290820448180152
+  },
+  "cut_steps": {
+    "s1": 323,
+    "s2": 378
+  },
+  "split": {
+    "train": {
+      "n_rows": 4463587,
+      "n_fraud": 3643,
+      "step_min": 1,
+      "step_max": 323
+    },
+    "val": {
+      "n_rows": 980416,
+      "n_fraud": 564,
+      "step_min": 324,
+      "step_max": 378
+    },
+    "test": {
+      "n_rows": 918617,
+      "n_fraud": 4006,
+      "step_min": 379,
+      "step_max": 743
+    }
+  },
+  "feature_columns": [
+    "amount",
+    "type_code",
+    "hour_of_day",
+    "is_merchant_dest",
+    "oldbalanceOrg",
+    "oldbalanceDest",
+    "orig_tx_count",
+    "dest_tx_count",
+    "orig_rolling_mean_amt",
+    "dest_rolling_mean_amt",
+    "amount_zscore_dest",
+    "time_since_last_dest_tx"
+  ],
+  "demo_stream": {
+    "n_rows": 99325,
+    "n_fraud": 38,
+    "step_min": 379,
+    "step_max": 382,
+    "size_bytes": 3062482
+  }
+}
