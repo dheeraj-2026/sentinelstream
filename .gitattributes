@@ -1,0 +1,26 @@
+# Normalize line endings: text files are stored with LF in the repo.
+* text=auto
+
+# Shell scripts MUST stay LF, even on Windows checkouts (CRLF breaks `bash` on Linux).
+*.sh    text eol=lf
+
+# Source and config: LF everywhere for stable diffs and cross-platform builds.
+*.py    text eol=lf
+*.cpp   text eol=lf
+*.h     text eol=lf
+*.md    text eol=lf
+*.json  text eol=lf
+*.txt   text eol=lf
+*.toml  text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+.gitattributes text eol=lf
+.gitignore     text eol=lf
+
+# Binaries: never touch.
+*.parquet binary
+*.dll     binary
+*.so      binary
+*.png     binary
+*.pkl     binary
+*.joblib  binary
