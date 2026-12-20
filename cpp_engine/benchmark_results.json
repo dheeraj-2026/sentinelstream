@@ -1,0 +1,142 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-20T11:10:00+00:00",
+  "n_rows": 200000,
+  "dataset": {
+    "kind": "synthetic",
+    "seed": 42,
+    "n_rows": 200000,
+    "n_orig_ids": 20000,
+    "n_dest_ids": 10000,
+    "n_steps": 743
+  },
+  "method": {
+    "python_runs": 1,
+    "cpp_warmup_runs": 1,
+    "cpp_timed_runs": 5,
+    "statistic": "median",
+    "isolation": "one subprocess per configuration",
+    "peak_rss": "process peak (psutil peak_wset on Windows, ru_maxrss on Linux), includes interpreter + numpy + input data"
+  },
+  "machine": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 126 Stepping 5, GenuineIntel",
+    "logical_cpus": 8,
+    "python": "3.12.10",
+    "numpy": "2.5.5",
+    "psutil": "7.2.2"
+  },
+  "results": [
+    {
+      "label": "Pure Python",
+      "engine": "python",
+      "threads": null,
+      "n_rows": 200000,
+      "n_runs": 1,
+      "wall_seconds": 0.45104129996616393,
+      "wall_ms": 451.04129996616393,
+      "wall_seconds_runs": [
+        0.45104129996616393
+      ],
+      "rows_per_second": 443418.3743595177,
+      "speedup_vs_python": 1.0,
+      "scaling_vs_1_thread": null,
+      "peak_rss_mb": 109.69140625,
+      "peak_rss_during_run_mb": 109.69140625,
+      "baseline_rss_mb": 40.93359375,
+      "max_abs_diff_vs_python": 0.0
+    },
+    {
+      "label": "C++ OpenMP (1 thread)",
+      "engine": "cpp",
+      "threads": 1,
+      "n_rows": 200000,
+      "n_runs": 5,
+      "wall_seconds": 0.018566699989605695,
+      "wall_ms": 18.566699989605695,
+      "wall_seconds_runs": [
+        0.018566699989605695,
+        0.01977039995836094,
+        0.018619899987243116,
+        0.018465900036972016,
+        0.017884100030642003
+      ],
+      "rows_per_second": 10771973.485431831,
+      "speedup_vs_python": 24.293024620351115,
+      "scaling_vs_1_thread": 1.0,
+      "peak_rss_mb": 52.37890625,
+      "peak_rss_during_run_mb": 52.37890625,
+      "baseline_rss_mb": 40.9296875,
+      "max_abs_diff_vs_python": 2.842170943040401e-14
+    },
+    {
+      "label": "C++ OpenMP (2 threads)",
+      "engine": "cpp",
+      "threads": 2,
+      "n_rows": 200000,
+      "n_runs": 5,
+      "wall_seconds": 0.012832499982323498,
+      "wall_ms": 12.832499982323498,
+      "wall_seconds_runs": [
+        0.01319969998439774,
+        0.01312089996645227,
+        0.012778600037563592,
+        0.01272270001936704,
+        0.012832499982323498
+      ],
+      "rows_per_second": 15585427.64663907,
+      "speedup_vs_python": 35.14835773134338,
+      "scaling_vs_1_thread": 1.4468497966242695,
+      "peak_rss_mb": 52.37890625,
+      "peak_rss_during_run_mb": 52.37890625,
+      "baseline_rss_mb": 40.859375,
+      "max_abs_diff_vs_python": 2.842170943040401e-14
+    },
+    {
+      "label": "C++ OpenMP (4 threads)",
+      "engine": "cpp",
+      "threads": 4,
+      "n_rows": 200000,
+      "n_runs": 5,
+      "wall_seconds": 0.011976799985859543,
+      "wall_ms": 11.976799985859543,
+      "wall_seconds_runs": [
+        0.011976799985859543,
+        0.01294340001186356,
+        0.011333800037391484,
+        0.012564299977384508,
+        0.011607999971602112
+      ],
+      "rows_per_second": 16698951.325573675,
+      "speedup_vs_python": 37.65958356979223,
+      "scaling_vs_1_thread": 1.550222097014774,
+      "peak_rss_mb": 52.58203125,
+      "peak_rss_during_run_mb": 52.58203125,
+      "baseline_rss_mb": 40.953125,
+      "max_abs_diff_vs_python": 2.842170943040401e-14
+    },
+    {
+      "label": "C++ OpenMP (8 threads)",
+      "engine": "cpp",
+      "threads": 8,
+      "n_rows": 200000,
+      "n_runs": 5,
+      "wall_seconds": 0.013941599987447262,
+      "wall_ms": 13.941599987447262,
+      "wall_seconds_runs": [
+        0.014337999979034066,
+        0.013746899960096925,
+        0.013745500007644296,
+        0.015721999981906265,
+        0.013941599987447262
+      ],
+      "rows_per_second": 14345555.759746084,
+      "speedup_vs_python": 32.35219059306482,
+      "scaling_vs_1_thread": 1.3317481498768278,
+      "peak_rss_mb": 52.65234375,
+      "peak_rss_during_run_mb": 52.65234375,
+      "baseline_rss_mb": 40.76953125,
+      "max_abs_diff_vs_python": 2.842170943040401e-14
+    }
+  ]
+}

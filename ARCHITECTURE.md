@@ -20,7 +20,7 @@ data/paysim.csv ──► Python prep ──► cpp_engine (ctypes, zero-copy) �
 
 | Path | Purpose |
 |---|---|
-| `cpp_engine/` | `feature_extractor.cpp` and the built DLL (DLL is git-ignored) |
+| `cpp_engine/` | `feature_extractor.cpp`, `build_win.sh` / `build_linux.sh`, `wrapper.py` (ctypes loader + pure-Python reference), `benchmark.py` and `benchmark_results.json`. Built `libsentinel.dll` / `libsentinel.so` are git-ignored |
 | `data/` | `paysim.csv` (local only, ignored) and `demo_stream.parquet` (tracked sample) |
 | `ml/artifacts/` | Trained models and reports. Tracked: `lightgbm_model.txt` and `*.json`. Ignored: `*.pkl`, `*.joblib` |
 | `xai_drift/` | SHAP and drift code. Outputs go to `xai_drift/outputs/` |
@@ -124,13 +124,17 @@ Decision thresholds are chosen on val (maximizing F1) and applied unchanged to t
 
 ## 4. C ABI — `cpp_engine/feature_extractor.cpp`
 
-**Build** (MSYS2 UCRT64):
+**Build.** The library is named `libsentinel.dll` (Windows) / `libsentinel.so` (Linux). `cpp_engine/wrapper.py` picks the right file by platform.
 
 ```
-g++ -O3 -std=c++17 -fopenmp -shared -static -o cpp_engine/feature_extractor.dll cpp_engine/feature_extractor.cpp
+# Windows, MSYS2 UCRT64 shell:  bash cpp_engine/build_win.sh
+g++ -O3 -std=c++17 -fopenmp -shared -static -o cpp_engine/libsentinel.dll cpp_engine/feature_extractor.cpp
+
+# Linux:  bash cpp_engine/build_linux.sh
+g++ -O3 -std=c++17 -fopenmp -fPIC -shared -o cpp_engine/libsentinel.so cpp_engine/feature_extractor.cpp
 ```
 
-`-static` means the DLL loads through `ctypes.CDLL` without MSYS2 on `PATH`.
+`-static` means the DLL loads through `ctypes.CDLL` without MSYS2 on `PATH`. `*.sh` files are pinned to LF endings in `.gitattributes`.
 
 ```cpp
 #include <stdint.h>
@@ -214,7 +218,9 @@ lib.sf_extract_features.argtypes = [I64, I64, I64, F64,
 lib.sf_extract_features.restype = C.c_int32
 ```
 
-`ndpointer` raises `TypeError` on a wrong dtype or layout and never copies silently. Output arrays are allocated with `np.empty(n, dtype)` and filled in place by C++. Tests confirm zero-copy by comparing `arr.ctypes.data` before and after the call, and compare the output against a pure-Python reference implementation on random data.
+`ndpointer` raises `TypeError` on a wrong dtype or layout and never copies silently. Output arrays are allocated with `np.empty(n, dtype)` and filled in place by C++. `cpp_engine/wrapper.py` converts the `ctypes.ArgumentError` raised by `ndpointer` into a `TypeError`, and non-zero return codes into `SFError`. Tests (`tests/test_cpp_parity.py`) confirm zero-copy by comparing `arr.ctypes.data` before and after the call, and compare the output against the pure-Python reference (`wrapper.extract_features_py`) within 1e-6 on edge cases and random data.
+
+`cpp_engine/benchmark.py` times the reference against the C++ kernel at 1/2/4/8 threads on 200,000 synthetic rows and writes `cpp_engine/benchmark_results.json` (top-level `n_rows`; per-run `wall_seconds`, `speedup_vs_python`, `peak_rss_mb`).
 
 ---
 
