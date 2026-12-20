@@ -1,0 +1,39 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Native build output
+cpp_engine/*.dll
+cpp_engine/*.so
+cpp_engine/*.o
+cpp_engine/*.exe
+
+# Data: raw PaySim stays local; only the small demo sample is tracked
+data/*.csv
+data/*.zip
+data/*.parquet
+!data/demo_stream.parquet
+
+# Large model binaries stay local
+*.pkl
+*.joblib
+
+# Tracked for cloud deployment (not matched by the rules above):
+#   ml/artifacts/lightgbm_model.txt
+#   ml/artifacts/*.json   (model_comparison.json, threshold/drift configs)
+#   xai_drift/outputs/*.json
+
+# Generated plots
+xai_drift/outputs/*.png
+
+# Streamlit / editors / OS
+.streamlit/secrets.toml
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env
