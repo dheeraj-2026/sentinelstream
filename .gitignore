@@ -15,7 +15,7 @@ cpp_engine/*.exe
 # Data: raw PaySim stays local; only the small demo sample is tracked
 data/*.csv
 data/*.zip
-data/*.parquet
+*.parquet
 !data/demo_stream.parquet
 
 # Large model binaries stay local
