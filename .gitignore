@@ -37,3 +37,4 @@ xai_drift/outputs/*.png
 .DS_Store
 Thumbs.db
 .env
+*.dylib
