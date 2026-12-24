@@ -301,24 +301,28 @@ def main():
     joblib.dump(rf_result["model"], ARTIFACT_DIR / "random_forest.joblib")
     joblib.dump(lgbm_result[0], ARTIFACT_DIR / "lightgbm.joblib")
 
-    # Save model thresholds
+    # Select LightGBM threshold using validation data
+    lgbm_val_scores = lgbm_result[0].predict_proba(X_val_tree)[:, 1]
+    lgbm_threshold = find_best_threshold(y_val, lgbm_val_scores)
+
+    # Save all four model thresholds
     thresholds = {
         "logistic_regression": lr_result["threshold"],
         "isolation_forest": if_result["threshold"],
         "random_forest": rf_result["threshold"],
+        "lightgbm": lgbm_threshold,
     }
-
     with open(ARTIFACT_DIR / "thresholds.json", "w") as f:
         json.dump(thresholds, f, indent=4)
 
-    # Save LightGBM tuning results
-    lgbm_info = {
-        "best_class_weight": lgbm_result[1],
-        "validation_auprc": lgbm_result[2],
-    }
+        # Save LightGBM tuning results
+        lgbm_info = {
+            "best_class_weight": lgbm_result[1],
+            "validation_auprc": lgbm_result[2],
+        }
 
-    with open(ARTIFACT_DIR / "lightgbm_info.json", "w") as f:
-        json.dump(lgbm_info, f, indent=4)
+        with open(ARTIFACT_DIR / "lightgbm_info.json", "w") as f:
+            json.dump(lgbm_info, f, indent=4)
 
     print("All four models saved successfully!")
 

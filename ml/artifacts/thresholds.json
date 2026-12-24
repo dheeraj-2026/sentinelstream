@@ -1,5 +1,6 @@
 {
     "logistic_regression": 0.9500000000000001,
     "isolation_forest": 0.59,
-    "random_forest": 0.8200000000000001
+    "random_forest": 0.8200000000000001,
+    "lightgbm": 0.9600000000000001
 }
