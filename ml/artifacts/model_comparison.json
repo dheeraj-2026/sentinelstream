@@ -1,0 +1,150 @@
+{
+    "schema_version": "1.0",
+    "evaluation_dataset": "validation",
+    "models": {
+        "logistic_regression": {
+            "artifact": "logistic_regression.joblib",
+            "parameters": {
+                "C": "deprecated",
+                "alpha": 1.0,
+                "class_weight": "balanced",
+                "dual": "deprecated",
+                "fit_intercept": true,
+                "intercept_scaling": "deprecated",
+                "l1_ratio": 0.0,
+                "max_iter": 300,
+                "random_state": 42,
+                "solver": "lbfgs",
+                "tol": 0.0001,
+                "verbose": 0,
+                "warm_start": false
+            },
+            "threshold": 0.9500000000000001,
+            "training_seconds": 1.4789519309997559,
+            "validation_metrics": {
+                "auprc": 0.00839671754638176,
+                "roc_auc": 0.9113133008464471,
+                "precision": 0.012081437840256544,
+                "recall": 0.2872340425531915,
+                "f1": 0.02318757603950476,
+                "confusion_matrix": {
+                    "tn": 966605,
+                    "fp": 13247,
+                    "fn": 402,
+                    "tp": 162
+                }
+            }
+        },
+        "isolation_forest": {
+            "artifact": "isolation_forest.joblib",
+            "parameters": {
+                "bootstrap": false,
+                "contamination": "auto",
+                "max_features": 1.0,
+                "max_samples": 256,
+                "n_estimators": 200,
+                "n_jobs": -1,
+                "random_state": 42,
+                "verbose": 0,
+                "warm_start": false
+            },
+            "threshold": 0.59,
+            "training_seconds": 0.9820618629455566,
+            "validation_metrics": {
+                "auprc": 0.001979017256315801,
+                "roc_auc": 0.77736237514868,
+                "precision": 0.00363595046017498,
+                "recall": 0.1702127659574468,
+                "f1": 0.007119813104905996,
+                "confusion_matrix": {
+                    "tn": 953545,
+                    "fp": 26307,
+                    "fn": 468,
+                    "tp": 96
+                }
+            }
+        },
+        "random_forest": {
+            "artifact": "random_forest.joblib",
+            "parameters": {
+                "bootstrap": true,
+                "categorical_features": null,
+                "ccp_alpha": 0.0,
+                "class_weight": "balanced_subsample",
+                "criterion": "gini",
+                "max_depth": 20,
+                "max_features": "sqrt",
+                "max_leaf_nodes": null,
+                "max_samples": null,
+                "min_impurity_decrease": 0.0,
+                "min_samples_leaf": 5,
+                "min_samples_split": 2,
+                "min_weight_fraction_leaf": 0.0,
+                "monotonic_cst": null,
+                "n_estimators": 200,
+                "n_jobs": -1,
+                "oob_score": false,
+                "random_state": 42,
+                "verbose": 0,
+                "warm_start": false
+            },
+            "threshold": 0.8200000000000001,
+            "training_seconds": 115.01822090148926,
+            "validation_metrics": {
+                "auprc": 0.7526514132104022,
+                "roc_auc": 0.9971304629360292,
+                "precision": 0.8613636363636363,
+                "recall": 0.6719858156028369,
+                "f1": 0.7549800796812749,
+                "confusion_matrix": {
+                    "tn": 979791,
+                    "fp": 61,
+                    "fn": 185,
+                    "tp": 379
+                }
+            }
+        },
+        "lightgbm": {
+            "artifact": "lightgbm_model.txt",
+            "parameters": {
+                "boosting_type": "gbdt",
+                "class_weight": null,
+                "colsample_bytree": 1.0,
+                "importance_type": "split",
+                "learning_rate": 0.05,
+                "max_depth": -1,
+                "min_child_samples": 20,
+                "min_child_weight": 0.001,
+                "min_split_gain": 0.0,
+                "n_estimators": 300,
+                "n_jobs": -1,
+                "num_leaves": 31,
+                "objective": null,
+                "random_state": 42,
+                "reg_alpha": 0.0,
+                "reg_lambda": 0.0,
+                "subsample": 1.0,
+                "subsample_for_bin": 200000,
+                "subsample_freq": 0,
+                "scale_pos_weight": 1224.250343123799,
+                "verbosity": -1
+            },
+            "scale_pos_weight": 1224.250343123799,
+            "threshold": 0.99,
+            "validation_metrics": {
+                "auprc": 0.010717982958830157,
+                "roc_auc": 0.9305866658166324,
+                "precision": 0.011276577429628992,
+                "recall": 0.9290780141843972,
+                "f1": 0.0222827011396496,
+                "confusion_matrix": {
+                    "tn": 933908,
+                    "fp": 45944,
+                    "fn": 40,
+                    "tp": 524
+                }
+            },
+            "training_seconds": 8.984061002731323
+        }
+    }
+}

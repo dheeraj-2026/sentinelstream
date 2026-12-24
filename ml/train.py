@@ -300,12 +300,58 @@ def main():
     joblib.dump(if_result["model"], ARTIFACT_DIR / "isolation_forest.joblib")
     joblib.dump(rf_result["model"], ARTIFACT_DIR / "random_forest.joblib")
     joblib.dump(lgbm_result[0], ARTIFACT_DIR / "lightgbm.joblib")
+    lgbm_result[0].booster_.save_model(
+        str(ARTIFACT_DIR / "lightgbm_model.txt")
+    )
 
     # Select LightGBM threshold using validation data
     lgbm_val_scores = lgbm_result[0].predict_proba(X_val_tree)[:, 1]
     lgbm_threshold = find_best_threshold(y_val, lgbm_val_scores)
+    lgbm_val_metrics = calculate_metrics(
+        y_val, lgbm_val_scores, lgbm_threshold
+    )
 
-    # Save all four model thresholds
+    # Save standardized model comparison
+    model_comparison = {
+        "schema_version": "1.0",
+        "evaluation_dataset": "validation",
+        "models": {
+            "logistic_regression": {
+                "artifact": "logistic_regression.joblib",
+                "parameters": lr_result["model"].get_params(),
+                "threshold": lr_result["threshold"],
+                "training_seconds": lr_result["train_seconds"],
+                "validation_metrics": lr_result["val_metrics"],
+            },
+            "isolation_forest": {
+                "artifact": "isolation_forest.joblib",
+                "parameters": if_result["model"].get_params(),
+                "threshold": if_result["threshold"],
+                "training_seconds": if_result["train_seconds"],
+                "validation_metrics": if_result["val_metrics"],
+            },
+            "random_forest": {
+                "artifact": "random_forest.joblib",
+                "parameters": rf_result["model"].get_params(),
+                "threshold": rf_result["threshold"],
+                "training_seconds": rf_result["train_seconds"],
+                "validation_metrics": rf_result["val_metrics"],
+            },
+            "lightgbm": {
+                "artifact": "lightgbm_model.txt",
+                "parameters": lgbm_result[0].get_params(),
+                "scale_pos_weight": lgbm_result[1],
+                "threshold": lgbm_threshold,
+                "validation_metrics": lgbm_val_metrics,
+                "training_seconds": lgbm_result[3],
+                "weight_search_results": lgbm_result[4],
+            },
+        },
+    }
+
+    with open(ARTIFACT_DIR / "model_comparison.json", "w") as f:
+        json.dump(model_comparison, f, indent=4)
+
     thresholds = {
         "logistic_regression": lr_result["threshold"],
         "isolation_forest": if_result["threshold"],
@@ -315,58 +361,64 @@ def main():
     with open(ARTIFACT_DIR / "thresholds.json", "w") as f:
         json.dump(thresholds, f, indent=4)
 
-        # Save LightGBM tuning results
-        lgbm_info = {
-            "best_class_weight": lgbm_result[1],
-            "validation_auprc": lgbm_result[2],
-        }
-
-        with open(ARTIFACT_DIR / "lightgbm_info.json", "w") as f:
-            json.dump(lgbm_info, f, indent=4)
+    lgbm_info = {
+        "scale_pos_weight": lgbm_result[1],
+        "validation_auprc": lgbm_result[2],
+        "selected_scale_pos_weight": lgbm_result[1],
+        "weight_search_results": lgbm_result[4],
+    }
+    with open(ARTIFACT_DIR / "lightgbm_info.json", "w") as f:
+        json.dump(lgbm_info, f, indent=4)
 
     print("All four models saved successfully!")
 
-
-
 def train_lightgbm(X_train, y_train, X_val, y_val):
-    """Train LightGBM and select the best class weight using validation AUPRC."""
+    """Train LightGBM using the calculated positive-class weight."""
 
     from lightgbm import LGBMClassifier
     from sklearn.metrics import average_precision_score
 
-    best_model = None
-    best_score = -1
-    best_weight = None
+    n_neg = int((y_train == 0).sum())
+    n_pos = int((y_train == 1).sum())
 
-    weights = [0.01, 0.05, 0.1, 0.25, 0.5, 1.0]
+    if n_pos == 0 or n_neg == 0:
+        raise ValueError("Training data must contain both classes.")
 
-    for weight in weights:
-        model = LGBMClassifier(
-            n_estimators=300,
-            learning_rate=0.05,
-            num_leaves=31,
-            class_weight={0: 1, 1: 1 / weight},
-            random_state=42,
-            n_jobs=-1,
-            verbosity=-1
-        )
+    scale_pos_weight = n_neg / n_pos
 
-        model.fit(X_train, y_train)
+    model = LGBMClassifier(
+        n_estimators=300,
+        learning_rate=0.05,
+        num_leaves=31,
+        scale_pos_weight=scale_pos_weight,
+        random_state=42,
+        n_jobs=-1,
+        verbosity=-1,
+    )
 
-        val_probabilities = model.predict_proba(X_val)[:, 1]
-        score = average_precision_score(y_val, val_probabilities)
+    start = time.time()
+    model.fit(X_train, y_train)
+    training_seconds = time.time() - start
 
-        print(f"scale_pos_weight={weight} | Validation AUPRC={score:.5f}")
+    probabilities = model.predict_proba(X_val)[:, 1]
+    validation_auprc = average_precision_score(y_val, probabilities)
 
-        if score > best_score:
-            best_score = score
-            best_model = model
-            best_weight = weight
+    search_results = [{
+        "scale_pos_weight": scale_pos_weight,
+        "validation_auprc": float(validation_auprc),
+        "training_seconds": training_seconds,
+    }]
 
-    print(f"\nBest LightGBM weight: {best_weight}")
-    print(f"Best validation AUPRC: {best_score:.5f}")
+    print(f"Calculated scale_pos_weight: {scale_pos_weight:.4f}")
+    print(f"Validation AUPRC: {validation_auprc:.5f}")
 
-    return best_model, best_weight, best_score
+    return (
+        model,
+        scale_pos_weight,
+        float(validation_auprc),
+        training_seconds,
+        search_results,
+    )
 
 
 if __name__ == "__main__":

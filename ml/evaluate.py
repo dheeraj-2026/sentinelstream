@@ -11,7 +11,7 @@ from sklearn.metrics import (
     confusion_matrix,
 )
 
-from train import load_data, prepare_features, ARTIFACT_DIR
+from ml.train import load_data, prepare_features, ARTIFACT_DIR
 
 
 def evaluate(name, model, X_test, y_test, threshold, anomaly=False):

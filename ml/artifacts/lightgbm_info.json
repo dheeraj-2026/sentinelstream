@@ -1,4 +1,4 @@
 {
-    "best_class_weight": 0.01,
-    "validation_auprc": 0.8108607880607631
+    "scale_pos_weight": 1224.250343123799,
+    "validation_auprc": 0.010717982958830157
 }
