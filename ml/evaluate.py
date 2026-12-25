@@ -53,9 +53,12 @@ def main():
     X_test_tree = prepared[5]
     y_test = prepared[8]
 
-    thresholds = json.loads(
-        (ARTIFACT_DIR / "thresholds.json").read_text()
-    )
+    comparison_path = ARTIFACT_DIR / "model_comparison.json"
+    comparison = json.loads(comparison_path.read_text())
+    thresholds = {
+        entry["name"]: entry["threshold"]
+        for entry in comparison["models"]
+    }
 
     models = {
         "Logistic Regression": (

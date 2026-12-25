@@ -39,7 +39,3 @@ Thumbs.db
 .env
 *.dylib
 
-# Local audit output and temporary backups
-audit_output.txt
-hourly_audit.txt
-ml/train_backup.py

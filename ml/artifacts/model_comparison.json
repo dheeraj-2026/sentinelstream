@@ -1,6 +1,6 @@
 {
     "schema_version": "1.0.0",
-    "generated_at": "2026-12-25T12:43:31.355745Z",
+    "generated_at": "2026-12-25T14:27:19.285251Z",
     "dataset": {
         "name": "PaySim",
         "n_rows": 6362620,
@@ -61,7 +61,7 @@
                 "verbose": 0,
                 "warm_start": false
             },
-            "train_seconds": 1.5148658752441406,
+            "train_seconds": 1.4941129684448242,
             "threshold": 0.9500000000000001,
             "artifact_path": "logistic_regression.joblib",
             "val": {
@@ -106,7 +106,7 @@
                 "verbose": 0,
                 "warm_start": false
             },
-            "train_seconds": 1.0025830268859863,
+            "train_seconds": 1.009810209274292,
             "threshold": 0.59,
             "artifact_path": "isolation_forest.joblib",
             "val": {
@@ -162,7 +162,7 @@
                 "verbose": 0,
                 "warm_start": false
             },
-            "train_seconds": 119.73920202255249,
+            "train_seconds": 187.09744787216187,
             "threshold": 0.8200000000000001,
             "artifact_path": "random_forest.joblib",
             "val": {
@@ -212,68 +212,70 @@
                 "objective": null,
                 "random_state": 42,
                 "reg_alpha": 0.0,
-                "reg_lambda": 0.0,
+                "reg_lambda": 1.0,
                 "subsample": 1.0,
                 "subsample_for_bin": 200000,
                 "subsample_freq": 0,
-                "scale_pos_weight": 12.24250343123799,
+                "scale_pos_weight": 306.06258578094975,
+                "max_delta_step": 1.0,
+                "boost_from_average": false,
                 "verbosity": -1
             },
-            "train_seconds": 7.934637069702148,
-            "threshold": 0.99,
+            "train_seconds": 15.923320293426514,
+            "threshold": 0.98,
             "artifact_path": "lightgbm_model.txt",
             "val": {
-                "auprc": 0.3054160801547416,
-                "roc_auc": 0.9248775951342832,
-                "precision": 0.35970561177552896,
-                "recall": 0.6932624113475178,
-                "f1": 0.47365233192004846,
+                "auprc": 0.8294549073200183,
+                "roc_auc": 0.9993960288850107,
+                "precision": 0.8641975308641975,
+                "recall": 0.7446808510638298,
+                "f1": 0.8,
                 "confusion_matrix": {
-                    "tn": 979156,
-                    "fp": 696,
-                    "fn": 173,
-                    "tp": 391
+                    "tn": 979786,
+                    "fp": 66,
+                    "fn": 144,
+                    "tp": 420
                 }
             },
             "test": {
-                "auprc": 0.5915383025813777,
-                "roc_auc": 0.9369778393678154,
-                "precision": 0.6879907621247113,
-                "recall": 0.7436345481777334,
-                "f1": 0.7147312859884837,
+                "auprc": 0.9240759102554797,
+                "roc_auc": 0.9992118506120633,
+                "precision": 0.9617520049352252,
+                "recall": 0.7783325012481278,
+                "f1": 0.8603752759381899,
                 "confusion_matrix": {
-                    "tn": 913260,
-                    "fp": 1351,
-                    "fn": 1027,
-                    "tp": 2979
+                    "tn": 914487,
+                    "fp": 124,
+                    "fn": 888,
+                    "tp": 3118
                 }
             },
             "tuning": {
-                "scale_pos_weight_selected": 12.24250343123799,
+                "scale_pos_weight_selected": 306.06258578094975,
                 "search": [
                     {
                         "scale_pos_weight": 12.24250343123799,
-                        "val_auprc": 0.3054160801547416
+                        "val_auprc": 0.8283747317141231
                     },
                     {
                         "scale_pos_weight": 61.21251715618995,
-                        "val_auprc": 0.13075595334767712
+                        "val_auprc": 0.8239684515556244
                     },
                     {
                         "scale_pos_weight": 122.4250343123799,
-                        "val_auprc": 0.053823641060925104
+                        "val_auprc": 0.8260497202876742
                     },
                     {
                         "scale_pos_weight": 306.06258578094975,
-                        "val_auprc": 0.01398299245404763
+                        "val_auprc": 0.8294549073200183
                     },
                     {
                         "scale_pos_weight": 612.1251715618995,
-                        "val_auprc": 0.002987736455433603
+                        "val_auprc": 0.8089198068933068
                     },
                     {
                         "scale_pos_weight": 1224.250343123799,
-                        "val_auprc": 0.010717982958830157
+                        "val_auprc": 0.8116267567026493
                     }
                 ]
             }

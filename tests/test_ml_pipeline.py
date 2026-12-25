@@ -104,35 +104,6 @@ def test_model_comparison_json_schema():
         lightgbm["tuning"]["scale_pos_weight_selected"]
     ) < 1e-8
 
-    # The architecture artifact keeps its schema-limited search records.
-    # The companion LightGBM info artifact retains all six full search records.
-    info_path = ARTIFACT_DIR / "lightgbm_info.json"
-    assert info_path.is_file(), "lightgbm_info.json is missing"
-    info = json.loads(info_path.read_text())
-    full_search = info["weight_search_results"]
-
-    assert len(full_search) == 6
-    assert {round(x["multiplier"], 5) for x in full_search} == {
-        0.01, 0.05, 0.1, 0.25, 0.5, 1.0
-    }
-    assert all(
-        {"multiplier", "scale_pos_weight", "val_auprc", "training_seconds"}
-        <= set(item)
-        for item in full_search
-    )
-    assert abs(
-        info["selected_scale_pos_weight"]
-        - lightgbm["tuning"]["scale_pos_weight_selected"]
-    ) < 1e-8
-
-    for comparison_point, full_point in zip(search, full_search):
-        assert abs(
-            comparison_point["scale_pos_weight"]
-            - full_point["scale_pos_weight"]
-        ) < 1e-8
-        assert abs(
-            comparison_point["val_auprc"] - full_point["val_auprc"]
-        ) < 1e-8
 
 def test_saved_models_load_and_have_correct_feature_count(tmp_path):
     import numpy as np

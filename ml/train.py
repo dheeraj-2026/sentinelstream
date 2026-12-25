@@ -385,41 +385,11 @@ def main():
 
     # Section 5a: convert model mapping to the required four-entry array.
     _model_entries = model_comparison["models"]
-    _lgbm_entry = _model_entries["lightgbm"]
-    _lgbm_entry["tuning"] = {
-        "scale_pos_weight_selected": float(lgbm_result[1]),
-        "search": [
-            {
-                "multiplier": float(item["multiplier"]),
-                "scale_pos_weight": float(item["scale_pos_weight"]),
-                "val_auprc": float(item["val_auprc"]),
-                "training_seconds": float(item["training_seconds"]),
-            }
-            for item in lgbm_result[4]
-        ],
-    }
     model_comparison["models"] = list(_model_entries.values())
 
     with open(ARTIFACT_DIR / "model_comparison.json", "w") as f:
         json.dump(model_comparison, f, indent=4, default=str)
 
-    thresholds = {
-        "logistic_regression": lr_result["threshold"],
-        "isolation_forest": if_result["threshold"],
-        "random_forest": rf_result["threshold"],
-        "lightgbm": lgbm_threshold,
-    }
-    with open(ARTIFACT_DIR / "thresholds.json", "w") as f:
-        json.dump(thresholds, f, indent=4)
-
-    lgbm_info = {
-        "scale_pos_weight": lgbm_result[1],
-        "validation_auprc": lgbm_result[2],
-        "selected_scale_pos_weight": lgbm_result[1],
-        "weight_search_results": lgbm_result[4],
-    }
-    with open(ARTIFACT_DIR / "lightgbm_info.json", "w") as f:
-        json.dump(lgbm_info, f, indent=4)
 
     print("All four models saved successfully!")
 
@@ -457,6 +427,9 @@ def train_lightgbm(X_train, y_train, X_val, y_val):
             learning_rate=0.05,
             num_leaves=31,
             scale_pos_weight=scale_pos_weight,
+            max_delta_step=1.0,
+            reg_lambda=1.0,
+            boost_from_average=False,
             random_state=42,
             n_jobs=-1,
             verbosity=-1,
@@ -470,10 +443,8 @@ def train_lightgbm(X_train, y_train, X_val, y_val):
         val_auprc = float(average_precision_score(y_val, val_scores))
 
         search_results.append({
-            "multiplier": multiplier,
             "scale_pos_weight": float(scale_pos_weight),
             "val_auprc": val_auprc,
-            "training_seconds": float(training_seconds),
         })
 
         print(f"Validation AUPRC: {val_auprc:.5f}")
