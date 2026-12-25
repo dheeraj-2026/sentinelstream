@@ -102,10 +102,31 @@ def main():
         print(f"F1:          {result['f1']:.4f}")
         print(f"Confusion matrix: {result['confusion_matrix']}\n")
 
-    output = ARTIFACT_DIR / "test_results.json"
-    output.write_text(json.dumps(results, indent=4))
+    # Add untouched test-set results to the standard model comparison.
+    comparison_path = ARTIFACT_DIR / "model_comparison.json"
+    comparison = json.loads(comparison_path.read_text())
 
-    print(f"Evaluation complete. Results saved to {output}")
+    model_keys = {
+        "Logistic Regression": "logistic_regression",
+        "Isolation Forest": "isolation_forest",
+        "Random Forest": "random_forest",
+        "LightGBM": "lightgbm",
+    }
+
+    for result in results:
+        model_key = model_keys[result["model"]]
+
+        next(m for m in comparison["models"] if m["name"] == model_key)["test"] = {
+            "auprc": float(result["test_auprc"]),
+            "roc_auc": float(result["test_roc_auc"]),
+            "precision": float(result["precision"]),
+            "recall": float(result["recall"]),
+            "f1": float(result["f1"]),
+            "confusion_matrix": result["confusion_matrix"],
+        }
+
+    comparison_path.write_text(json.dumps(comparison, indent=4, default=str))
+    print(f"Evaluation complete. Updated {comparison_path}")
 
 
 if __name__ == "__main__":

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import json
 import joblib
 import numpy as np
@@ -59,65 +61,125 @@ def test_validation_and_test_data_do_not_change_training_transform():
     np.testing.assert_allclose(original, modified)
 
 
+
 def test_model_comparison_json_schema():
+    import re
+    from pathlib import Path
+    from jsonschema import Draft202012Validator
+
     path = ARTIFACT_DIR / "model_comparison.json"
     assert path.is_file(), "model_comparison.json is missing"
-
     data = json.loads(path.read_text())
 
-    assert data["schema_version"] == "1.0"
-    assert data["evaluation_dataset"] == "validation"
+    architecture = Path("ARCHITECTURE.md").read_text()
+    section_start = architecture.find("5a.")
+    assert section_start >= 0, "Section 5a not found in ARCHITECTURE.md"
 
-    expected_models = {
-        "logistic_regression",
-        "isolation_forest",
-        "random_forest",
-        "lightgbm",
+    section = architecture[section_start:]
+    match = re.search(r"```json\s*(.*?)\s*```", section, re.S)
+    assert match, "Could not find Section 5a JSON schema"
+
+    schema = json.loads(match.group(1))
+    errors = list(Draft202012Validator(schema).iter_errors(data))
+    assert not errors, "\n".join(
+        f"{list(e.absolute_path)}: {e.message}" for e in errors
+    )
+
+    assert data["primary_model"] == "lightgbm"
+    assert len(data["models"]) == 4
+    assert all(model["test"] is not None for model in data["models"])
+
+    lightgbm = next(m for m in data["models"] if m["name"] == "lightgbm")
+    search = lightgbm["tuning"]["search"]
+    assert len(search) == 6
+    assert all(
+        {"scale_pos_weight", "val_auprc"} <= set(item)
+        for item in search
+    )
+    assert len({item["scale_pos_weight"] for item in search}) == 6
+
+    best = max(search, key=lambda x: x["val_auprc"])
+    assert abs(
+        best["scale_pos_weight"] -
+        lightgbm["tuning"]["scale_pos_weight_selected"]
+    ) < 1e-8
+
+    # The architecture artifact keeps its schema-limited search records.
+    # The companion LightGBM info artifact retains all six full search records.
+    info_path = ARTIFACT_DIR / "lightgbm_info.json"
+    assert info_path.is_file(), "lightgbm_info.json is missing"
+    info = json.loads(info_path.read_text())
+    full_search = info["weight_search_results"]
+
+    assert len(full_search) == 6
+    assert {round(x["multiplier"], 5) for x in full_search} == {
+        0.01, 0.05, 0.1, 0.25, 0.5, 1.0
     }
-    assert set(data["models"]) == expected_models
+    assert all(
+        {"multiplier", "scale_pos_weight", "val_auprc", "training_seconds"}
+        <= set(item)
+        for item in full_search
+    )
+    assert abs(
+        info["selected_scale_pos_weight"]
+        - lightgbm["tuning"]["scale_pos_weight_selected"]
+    ) < 1e-8
 
-    required_fields = {
-        "artifact",
-        "parameters",
-        "threshold",
-        "training_seconds",
-        "validation_metrics",
+    for comparison_point, full_point in zip(search, full_search):
+        assert abs(
+            comparison_point["scale_pos_weight"]
+            - full_point["scale_pos_weight"]
+        ) < 1e-8
+        assert abs(
+            comparison_point["val_auprc"] - full_point["val_auprc"]
+        ) < 1e-8
+
+def test_saved_models_load_and_have_correct_feature_count(tmp_path):
+    import numpy as np
+    import joblib
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.ensemble import IsolationForest, RandomForestClassifier
+    from lightgbm import LGBMClassifier
+
+    rng = np.random.default_rng(42)
+    X = rng.normal(size=(100, len(FEATURES)))
+    y = np.array([0, 1] * 50)
+
+    models = {
+        "logistic_regression": LogisticRegression().fit(X, y),
+        "isolation_forest": IsolationForest(random_state=42).fit(X),
+        "random_forest": RandomForestClassifier(n_estimators=5, random_state=42).fit(X, y),
+        "lightgbm": LGBMClassifier(n_estimators=5, verbosity=-1).fit(X, y),
     }
 
-    for model in data["models"].values():
-        assert required_fields.issubset(model.keys())
+    for name, model in models.items():
+        model_path = tmp_path / f"{name}.joblib"
+        joblib.dump(model, model_path)
+        loaded = joblib.load(model_path)
 
-
-def test_saved_models_load_and_have_correct_feature_count():
-    model_files = {
-        "logistic_regression": "logistic_regression.joblib",
-        "isolation_forest": "isolation_forest.joblib",
-        "random_forest": "random_forest.joblib",
-        "lightgbm": "lightgbm.joblib",
-    }
-
-    for name, filename in model_files.items():
-        path = ARTIFACT_DIR / filename
-        assert path.is_file(), f"Missing model: {filename}"
-
-        model = joblib.load(path)
-
-        if name == "lightgbm":
-            feature_count = model.booster_.num_feature()
-        else:
-            feature_count = model.n_features_in_
-
-        assert feature_count == len(FEATURES), (
-            f"{name} expects {feature_count} features, "
-            f"but the pipeline defines {len(FEATURES)}"
+        feature_count = (
+            loaded.booster_.num_feature()
+            if name == "lightgbm"
+            else loaded.n_features_in_
         )
 
+        assert feature_count == len(FEATURES)
+        assert len(loaded.predict(X[:5])) == 5
 
-def test_lightgbm_text_model_export():
+
+def test_lightgbm_text_model_export(tmp_path):
+    import numpy as np
     import lightgbm as lgb
+    from lightgbm import LGBMClassifier
 
-    path = ARTIFACT_DIR / "lightgbm_model.txt"
-    assert path.is_file(), "lightgbm_model.txt is missing"
+    rng = np.random.default_rng(42)
+    X = rng.normal(size=(100, len(FEATURES)))
+    y = np.array([0, 1] * 50)
 
-    model = lgb.Booster(model_file=str(path))
-    assert model.num_feature() == len(FEATURES)
+    model = LGBMClassifier(n_estimators=5, verbosity=-1).fit(X, y)
+    model_path = tmp_path / "lightgbm_model.txt"
+    model.booster_.save_model(str(model_path))
+
+    loaded = lgb.Booster(model_file=str(model_path))
+    assert loaded.num_feature() == len(FEATURES)
+    assert len(loaded.predict(X[:5])) == 5

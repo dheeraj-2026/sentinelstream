@@ -1,4 +1,43 @@
 {
-    "scale_pos_weight": 1224.250343123799,
-    "validation_auprc": 0.010717982958830157
+    "scale_pos_weight": 12.24250343123799,
+    "validation_auprc": 0.3054160801547416,
+    "selected_scale_pos_weight": 12.24250343123799,
+    "weight_search_results": [
+        {
+            "multiplier": 0.01,
+            "scale_pos_weight": 12.24250343123799,
+            "val_auprc": 0.3054160801547416,
+            "training_seconds": 7.934637069702148
+        },
+        {
+            "multiplier": 0.05,
+            "scale_pos_weight": 61.21251715618995,
+            "val_auprc": 0.13075595334767712,
+            "training_seconds": 7.514746904373169
+        },
+        {
+            "multiplier": 0.1,
+            "scale_pos_weight": 122.4250343123799,
+            "val_auprc": 0.053823641060925104,
+            "training_seconds": 7.7226269245147705
+        },
+        {
+            "multiplier": 0.25,
+            "scale_pos_weight": 306.06258578094975,
+            "val_auprc": 0.01398299245404763,
+            "training_seconds": 8.135722875595093
+        },
+        {
+            "multiplier": 0.5,
+            "scale_pos_weight": 612.1251715618995,
+            "val_auprc": 0.002987736455433603,
+            "training_seconds": 8.630290031433105
+        },
+        {
+            "multiplier": 1.0,
+            "scale_pos_weight": 1224.250343123799,
+            "val_auprc": 0.010717982958830157,
+            "training_seconds": 8.681880712509155
+        }
+    ]
 }

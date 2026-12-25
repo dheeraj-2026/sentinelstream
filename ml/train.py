@@ -311,46 +311,97 @@ def main():
         y_val, lgbm_val_scores, lgbm_threshold
     )
 
-    # Save standardized model comparison
+    # Save the Section 5a model comparison artifact.
+    from datetime import datetime, timezone
+
+    metadata_path = DATA_DIR / "split_metadata.json"
+    metadata = json.loads(metadata_path.read_text())
+
+    dataset = metadata["dataset"]
+    split = metadata["split"]
+
+    def model_entry(name, role, supervised, result, artifact_path):
+        return {
+            "name": name,
+            "role": role,
+            "supervised": supervised,
+            "params": result["model"].get_params(),
+            "train_seconds": float(result["train_seconds"]),
+            "threshold": float(result["threshold"]),
+            "artifact_path": artifact_path,
+            "val": result["val_metrics"],
+            "test": None,
+        }
+
     model_comparison = {
-        "schema_version": "1.0",
-        "evaluation_dataset": "validation",
+        "schema_version": "1.0.0",
+        "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "dataset": {
+            "name": dataset["name"],
+            "n_rows": int(dataset["n_rows"]),
+            "fraud_rate": float(dataset["fraud_rate"]),
+        },
+        "split": {
+            name: {
+                "n_rows": int(values["n_rows"]),
+                "n_fraud": int(values["n_fraud"]),
+                "step_min": int(values["step_min"]),
+                "step_max": int(values["step_max"]),
+            }
+            for name, values in split.items()
+        },
+        "feature_columns": FEATURES,
+        "primary_model": "lightgbm",
         "models": {
-            "logistic_regression": {
-                "artifact": "logistic_regression.joblib",
-                "parameters": lr_result["model"].get_params(),
-                "threshold": lr_result["threshold"],
-                "training_seconds": lr_result["train_seconds"],
-                "validation_metrics": lr_result["val_metrics"],
-            },
-            "isolation_forest": {
-                "artifact": "isolation_forest.joblib",
-                "parameters": if_result["model"].get_params(),
-                "threshold": if_result["threshold"],
-                "training_seconds": if_result["train_seconds"],
-                "validation_metrics": if_result["val_metrics"],
-            },
-            "random_forest": {
-                "artifact": "random_forest.joblib",
-                "parameters": rf_result["model"].get_params(),
-                "threshold": rf_result["threshold"],
-                "training_seconds": rf_result["train_seconds"],
-                "validation_metrics": rf_result["val_metrics"],
-            },
+            "logistic_regression": model_entry(
+                "logistic_regression", "baseline", True,
+                lr_result, "logistic_regression.joblib"
+            ),
+            "isolation_forest": model_entry(
+                "isolation_forest", "baseline", False,
+                if_result, "isolation_forest.joblib"
+            ),
+            "random_forest": model_entry(
+                "random_forest", "baseline", True,
+                rf_result, "random_forest.joblib"
+            ),
             "lightgbm": {
-                "artifact": "lightgbm_model.txt",
-                "parameters": lgbm_result[0].get_params(),
-                "scale_pos_weight": lgbm_result[1],
-                "threshold": lgbm_threshold,
-                "validation_metrics": lgbm_val_metrics,
-                "training_seconds": lgbm_result[3],
-                "weight_search_results": lgbm_result[4],
+                "name": "lightgbm",
+                "role": "primary",
+                "supervised": True,
+                "params": lgbm_result[0].get_params(),
+                "train_seconds": float(lgbm_result[3]),
+                "threshold": float(lgbm_threshold),
+                "artifact_path": "lightgbm_model.txt",
+                "val": lgbm_val_metrics,
+                "test": None,
+                "tuning": {
+                    "scale_pos_weight_selected": float(lgbm_result[1]),
+                    "search": lgbm_result[4],
+                },
             },
         },
     }
 
+    # Section 5a: convert model mapping to the required four-entry array.
+    _model_entries = model_comparison["models"]
+    _lgbm_entry = _model_entries["lightgbm"]
+    _lgbm_entry["tuning"] = {
+        "scale_pos_weight_selected": float(lgbm_result[1]),
+        "search": [
+            {
+                "multiplier": float(item["multiplier"]),
+                "scale_pos_weight": float(item["scale_pos_weight"]),
+                "val_auprc": float(item["val_auprc"]),
+                "training_seconds": float(item["training_seconds"]),
+            }
+            for item in lgbm_result[4]
+        ],
+    }
+    model_comparison["models"] = list(_model_entries.values())
+
     with open(ARTIFACT_DIR / "model_comparison.json", "w") as f:
-        json.dump(model_comparison, f, indent=4)
+        json.dump(model_comparison, f, indent=4, default=str)
 
     thresholds = {
         "logistic_regression": lr_result["threshold"],
@@ -373,7 +424,7 @@ def main():
     print("All four models saved successfully!")
 
 def train_lightgbm(X_train, y_train, X_val, y_val):
-    """Train LightGBM using the calculated positive-class weight."""
+    """Tune LightGBM positive-class weight using validation AUPRC."""
 
     from lightgbm import LGBMClassifier
     from sklearn.metrics import average_precision_score
@@ -384,42 +435,65 @@ def train_lightgbm(X_train, y_train, X_val, y_val):
     if n_pos == 0 or n_neg == 0:
         raise ValueError("Training data must contain both classes.")
 
-    scale_pos_weight = n_neg / n_pos
+    base_weight = n_neg / n_pos
+    multipliers = [0.01, 0.05, 0.1, 0.25, 0.5, 1.0]
 
-    model = LGBMClassifier(
-        n_estimators=300,
-        learning_rate=0.05,
-        num_leaves=31,
-        scale_pos_weight=scale_pos_weight,
-        random_state=42,
-        n_jobs=-1,
-        verbosity=-1,
-    )
+    best_model = None
+    best_weight = None
+    best_score = -1.0
+    best_training_seconds = 0.0
+    search_results = []
 
-    start = time.time()
-    model.fit(X_train, y_train)
-    training_seconds = time.time() - start
+    for multiplier in multipliers:
+        scale_pos_weight = base_weight * multiplier
 
-    probabilities = model.predict_proba(X_val)[:, 1]
-    validation_auprc = average_precision_score(y_val, probabilities)
+        print(
+            f"Training LightGBM: multiplier={multiplier}, "
+            f"scale_pos_weight={scale_pos_weight:.4f}"
+        )
 
-    search_results = [{
-        "scale_pos_weight": scale_pos_weight,
-        "validation_auprc": float(validation_auprc),
-        "training_seconds": training_seconds,
-    }]
+        model = LGBMClassifier(
+            n_estimators=300,
+            learning_rate=0.05,
+            num_leaves=31,
+            scale_pos_weight=scale_pos_weight,
+            random_state=42,
+            n_jobs=-1,
+            verbosity=-1,
+        )
 
-    print(f"Calculated scale_pos_weight: {scale_pos_weight:.4f}")
-    print(f"Validation AUPRC: {validation_auprc:.5f}")
+        start_time = time.time()
+        model.fit(X_train, y_train)
+        training_seconds = time.time() - start_time
+
+        val_scores = model.predict_proba(X_val)[:, 1]
+        val_auprc = float(average_precision_score(y_val, val_scores))
+
+        search_results.append({
+            "multiplier": multiplier,
+            "scale_pos_weight": float(scale_pos_weight),
+            "val_auprc": val_auprc,
+            "training_seconds": float(training_seconds),
+        })
+
+        print(f"Validation AUPRC: {val_auprc:.5f}")
+
+        if val_auprc > best_score:
+            best_model = model
+            best_weight = float(scale_pos_weight)
+            best_score = val_auprc
+            best_training_seconds = training_seconds
+
+    print(f"Selected scale_pos_weight: {best_weight:.4f}")
+    print(f"Best validation AUPRC: {best_score:.5f}")
 
     return (
-        model,
-        scale_pos_weight,
-        float(validation_auprc),
-        training_seconds,
+        best_model,
+        best_weight,
+        float(best_score),
+        float(best_training_seconds),
         search_results,
     )
-
 
 if __name__ == "__main__":
     main()
