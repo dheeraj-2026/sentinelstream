@@ -11,6 +11,7 @@ cpp_engine/*.dll
 cpp_engine/*.so
 cpp_engine/*.o
 cpp_engine/*.exe
+cpp_engine/*.dylib
 
 # Data: raw PaySim stays local; only the small demo sample is tracked
 data/*.csv
@@ -37,5 +38,4 @@ xai_drift/outputs/*.png
 .DS_Store
 Thumbs.db
 .env
-*.dylib
 
