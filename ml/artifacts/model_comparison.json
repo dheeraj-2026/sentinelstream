@@ -1,0 +1,284 @@
+{
+    "schema_version": "1.0.0",
+    "generated_at": "2026-12-25T14:27:19.285251Z",
+    "dataset": {
+        "name": "PaySim",
+        "n_rows": 6362620,
+        "fraud_rate": 0.001290820448180152
+    },
+    "split": {
+        "train": {
+            "n_rows": 4463587,
+            "n_fraud": 3643,
+            "step_min": 1,
+            "step_max": 323
+        },
+        "val": {
+            "n_rows": 980416,
+            "n_fraud": 564,
+            "step_min": 324,
+            "step_max": 378
+        },
+        "test": {
+            "n_rows": 918617,
+            "n_fraud": 4006,
+            "step_min": 379,
+            "step_max": 743
+        }
+    },
+    "feature_columns": [
+        "amount",
+        "type_code",
+        "hour_of_day",
+        "is_merchant_dest",
+        "oldbalanceOrg",
+        "oldbalanceDest",
+        "orig_tx_count",
+        "dest_tx_count",
+        "orig_rolling_mean_amt",
+        "dest_rolling_mean_amt",
+        "amount_zscore_dest",
+        "time_since_last_dest_tx"
+    ],
+    "primary_model": "lightgbm",
+    "models": [
+        {
+            "name": "logistic_regression",
+            "role": "baseline",
+            "supervised": true,
+            "params": {
+                "C": "deprecated",
+                "alpha": 1.0,
+                "class_weight": "balanced",
+                "dual": "deprecated",
+                "fit_intercept": true,
+                "intercept_scaling": "deprecated",
+                "l1_ratio": 0.0,
+                "max_iter": 300,
+                "random_state": 42,
+                "solver": "lbfgs",
+                "tol": 0.0001,
+                "verbose": 0,
+                "warm_start": false
+            },
+            "train_seconds": 1.4941129684448242,
+            "threshold": 0.9500000000000001,
+            "artifact_path": "logistic_regression.joblib",
+            "val": {
+                "auprc": 0.00839671754638176,
+                "roc_auc": 0.9113133008464471,
+                "precision": 0.012081437840256544,
+                "recall": 0.2872340425531915,
+                "f1": 0.02318757603950476,
+                "confusion_matrix": {
+                    "tn": 966605,
+                    "fp": 13247,
+                    "fn": 402,
+                    "tp": 162
+                }
+            },
+            "test": {
+                "auprc": 0.14858050005966691,
+                "roc_auc": 0.9296309878285814,
+                "precision": 0.1395126104075769,
+                "recall": 0.3272591113330005,
+                "f1": 0.1956278445124226,
+                "confusion_matrix": {
+                    "tn": 906525,
+                    "fp": 8086,
+                    "fn": 2695,
+                    "tp": 1311
+                }
+            }
+        },
+        {
+            "name": "isolation_forest",
+            "role": "baseline",
+            "supervised": false,
+            "params": {
+                "bootstrap": false,
+                "contamination": "auto",
+                "max_features": 1.0,
+                "max_samples": 256,
+                "n_estimators": 200,
+                "n_jobs": -1,
+                "random_state": 42,
+                "verbose": 0,
+                "warm_start": false
+            },
+            "train_seconds": 1.009810209274292,
+            "threshold": 0.59,
+            "artifact_path": "isolation_forest.joblib",
+            "val": {
+                "auprc": 0.001979017256315801,
+                "roc_auc": 0.77736237514868,
+                "precision": 0.00363595046017498,
+                "recall": 0.1702127659574468,
+                "f1": 0.007119813104905996,
+                "confusion_matrix": {
+                    "tn": 953545,
+                    "fp": 26307,
+                    "fn": 468,
+                    "tp": 96
+                }
+            },
+            "test": {
+                "auprc": 0.019458037988670476,
+                "roc_auc": 0.7856685519581958,
+                "precision": 0.02676553033728185,
+                "recall": 0.2216674987518722,
+                "f1": 0.04776376300997768,
+                "confusion_matrix": {
+                    "tn": 882322,
+                    "fp": 32289,
+                    "fn": 3118,
+                    "tp": 888
+                }
+            }
+        },
+        {
+            "name": "random_forest",
+            "role": "baseline",
+            "supervised": true,
+            "params": {
+                "bootstrap": true,
+                "categorical_features": null,
+                "ccp_alpha": 0.0,
+                "class_weight": "balanced_subsample",
+                "criterion": "gini",
+                "max_depth": 20,
+                "max_features": "sqrt",
+                "max_leaf_nodes": null,
+                "max_samples": null,
+                "min_impurity_decrease": 0.0,
+                "min_samples_leaf": 5,
+                "min_samples_split": 2,
+                "min_weight_fraction_leaf": 0.0,
+                "monotonic_cst": null,
+                "n_estimators": 200,
+                "n_jobs": -1,
+                "oob_score": false,
+                "random_state": 42,
+                "verbose": 0,
+                "warm_start": false
+            },
+            "train_seconds": 187.09744787216187,
+            "threshold": 0.8200000000000001,
+            "artifact_path": "random_forest.joblib",
+            "val": {
+                "auprc": 0.7526514132104022,
+                "roc_auc": 0.9971304629360292,
+                "precision": 0.8613636363636363,
+                "recall": 0.6719858156028369,
+                "f1": 0.7549800796812749,
+                "confusion_matrix": {
+                    "tn": 979791,
+                    "fp": 61,
+                    "fn": 185,
+                    "tp": 379
+                }
+            },
+            "test": {
+                "auprc": 0.8447720282410275,
+                "roc_auc": 0.9958533997396882,
+                "precision": 0.9577817531305903,
+                "recall": 0.6682476285571642,
+                "f1": 0.787237171004264,
+                "confusion_matrix": {
+                    "tn": 914493,
+                    "fp": 118,
+                    "fn": 1329,
+                    "tp": 2677
+                }
+            }
+        },
+        {
+            "name": "lightgbm",
+            "role": "primary",
+            "supervised": true,
+            "params": {
+                "boosting_type": "gbdt",
+                "class_weight": null,
+                "colsample_bytree": 1.0,
+                "importance_type": "split",
+                "learning_rate": 0.05,
+                "max_depth": -1,
+                "min_child_samples": 20,
+                "min_child_weight": 0.001,
+                "min_split_gain": 0.0,
+                "n_estimators": 300,
+                "n_jobs": -1,
+                "num_leaves": 31,
+                "objective": null,
+                "random_state": 42,
+                "reg_alpha": 0.0,
+                "reg_lambda": 1.0,
+                "subsample": 1.0,
+                "subsample_for_bin": 200000,
+                "subsample_freq": 0,
+                "scale_pos_weight": 306.06258578094975,
+                "max_delta_step": 1.0,
+                "boost_from_average": false,
+                "verbosity": -1
+            },
+            "train_seconds": 15.923320293426514,
+            "threshold": 0.98,
+            "artifact_path": "lightgbm_model.txt",
+            "val": {
+                "auprc": 0.8294549073200183,
+                "roc_auc": 0.9993960288850107,
+                "precision": 0.8641975308641975,
+                "recall": 0.7446808510638298,
+                "f1": 0.8,
+                "confusion_matrix": {
+                    "tn": 979786,
+                    "fp": 66,
+                    "fn": 144,
+                    "tp": 420
+                }
+            },
+            "test": {
+                "auprc": 0.9240759102554797,
+                "roc_auc": 0.9992118506120633,
+                "precision": 0.9617520049352252,
+                "recall": 0.7783325012481278,
+                "f1": 0.8603752759381899,
+                "confusion_matrix": {
+                    "tn": 914487,
+                    "fp": 124,
+                    "fn": 888,
+                    "tp": 3118
+                }
+            },
+            "tuning": {
+                "scale_pos_weight_selected": 306.06258578094975,
+                "search": [
+                    {
+                        "scale_pos_weight": 12.24250343123799,
+                        "val_auprc": 0.8283747317141231
+                    },
+                    {
+                        "scale_pos_weight": 61.21251715618995,
+                        "val_auprc": 0.8239684515556244
+                    },
+                    {
+                        "scale_pos_weight": 122.4250343123799,
+                        "val_auprc": 0.8260497202876742
+                    },
+                    {
+                        "scale_pos_weight": 306.06258578094975,
+                        "val_auprc": 0.8294549073200183
+                    },
+                    {
+                        "scale_pos_weight": 612.1251715618995,
+                        "val_auprc": 0.8089198068933068
+                    },
+                    {
+                        "scale_pos_weight": 1224.250343123799,
+                        "val_auprc": 0.8116267567026493
+                    }
+                ]
+            }
+        }
+    ]
+}
