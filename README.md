@@ -22,8 +22,8 @@ It is built and tested on **PaySim**, a public synthetic dataset of **6,362,620*
 | High-speed C++17 feature engine (12 features, Python bindings, parity tests) | ✅ Done on `main` |
 | Leak-free chronological data pipeline on PaySim | ✅ Done on `main` |
 | 4-model ML benchmark + stabilized LightGBM (primary model) | ✅ Done on `main` |
-| Automated quality guardrails (36 `pytest` tests, all passing) | ✅ Done on `main` |
-| Explainability (SHAP) + drift monitoring (PSI/KS) — `feat/xai-drift` | 🔄 In progress (PR review) |
+| Automated quality guardrails (45 `pytest` tests, all passing) | ✅ Done on `main` |
+| Explainability (SHAP) + drift monitoring (PSI/KS) — `feat/xai-drift` | ✅ Done on `main` |
 | Stream simulator + exploratory data analysis — `feat/data-pipeline` | 🔄 In progress (no unmerged commits yet) |
 | 4-tab Streamlit Command Center — `feat/ui-deploy` | 🔄 In progress (no unmerged commits yet) |
 
@@ -71,19 +71,25 @@ Results on the **held-out test period**, from `ml/artifacts/model_comparison.jso
 
 **Stabilization fix:** fraud is so rare that LightGBM weights each fraud case ~306× more heavily than a normal one, which can make individual tree-leaf values blow up during training. Capping each leaf's update (`max_delta_step=1.0`), adding L2 regularization (`reg_lambda=1.0`), and disabling `boost_from_average` keeps training numerically stable (`ml/train.py`).
 
-### 2.4 Automated quality guardrails — `tests/`
+### 2.4 Explainability & drift monitoring — `xai_drift/`
 
-**36 / 36 `pytest` tests pass** on `main`:
+- **Global & local SHAP** (`xai_drift/shap_explainer.py`, `xai_drift/outputs/shap_global.json`): TreeSHAP over the primary LightGBM model (500 train background samples) ranks `is_merchant_dest` (#1, mean |SHAP| `1.334`), `type_code` (#2, `0.882`), and `oldbalanceOrg` (#3, `0.588`) as the top global drivers, and supports live single-transaction explanations (~10 ms/row) for the dashboard.
+- **PSI / KS drift monitoring** (`xai_drift/drift_monitor.py`, `xai_drift/outputs/drift_report.json`): Compares full `val` (980,416 rows) and `test` (918,617 rows) splits against `train` across all 12 features plus prediction scores. Only `time_since_last_dest_tx` triggers a PSI alert (`val = 0.268`, `test = 0.647`, reflecting longer inter-transaction gaps in later hours), while `hour_of_day` is a `warn` on `test` (`0.112`); `dataset_drift` remains `false` on both splits (`< 3` alert features). Includes an `inject_drift` helper for interactive dashboard stress-testing.
+
+### 2.5 Automated quality guardrails — `tests/`
+
+**45 / 45 `pytest` tests pass** on `main`:
 
 | File | Tests | What it checks |
 |---|---:|---|
 | `tests/test_cpp_parity.py` | 24 | C++ matches Python, zero-copy calls, ABI/error handling |
 | `tests/test_no_leakage.py` | 8 | Chronological split, banned features, causality |
-| `tests/test_ml_pipeline.py` | 4 | Model artifacts + JSON Schema (Draft 2020-12) validation |
+| `tests/test_drift.py` | 6 | PSI/KS drift stability, `inject_drift`, schema validation (§5c) |
+| `tests/test_ml_pipeline.py` | 4 | Model artifacts + JSON Schema (Draft 2020-12) validation (§5a) |
+| `tests/test_shap.py` | 3 | Single-row TreeSHAP + global SHAP schema validation (§5b) |
 
-### 2.5 Next milestones (branches not yet merged into `main`)
+### 2.6 Next milestones (branches not yet merged into `main`)
 
-- **XAI & drift monitoring** (`feat/xai-drift`, in PR review): per-transaction SHAP explanations ("why was this flagged?") and PSI/KS alerts when live data starts to look different from training data.
 - **Stream simulator & EDA** (`feat/data-pipeline`): replay transactions as a live stream and document data exploration.
 - **Streamlit Command Center** (`feat/ui-deploy`): 4 tabs — Live Stream, Model Comparison, Explainability, Drift Monitor.
 
@@ -96,7 +102,7 @@ Results on the **held-out test period**, from `ml/artifacts/model_comparison.jso
 
 - **Decisions before settlement, not after.** UPI alone handles hundreds of millions of transactions a day under tight latency budgets. Computing behavioral features in compiled C++ (37.7× faster than Python in our batch benchmark) is the kind of design that lets fraud scoring fit *inside* the authorization window — targeting sub-millisecond decisions — so a scam is stopped before funds reach a mule account, not traced hours later after they have been layered away.
 - **Fewer blocked genuine customers.** Tuning for precision and AUPRC rather than accuracy means catching most fraud while keeping false declines rare. At bank scale, every false decline is a frustrated customer and a call-center ticket — especially during peaks like festival sales and salary days.
-- **Built for extreme imbalance and changing scams.** Real traffic is well over 99.8% legitimate, and fraud tactics shift constantly (mule accounts, "digital arrest" and phishing bursts, rapid pass-through transfers). Chronological validation, a stabilized gradient-boosting model, and upcoming PSI/KS drift alerts target these real failure modes instead of the optimistic results of random train/test splits.
+- **Built for extreme imbalance and changing scams.** Real traffic is well over 99.8% legitimate, and fraud tactics shift constantly (mule accounts, "digital arrest" and phishing bursts, rapid pass-through transfers). Chronological validation, a stabilized gradient-boosting model, and live PSI/KS drift alerts on `main` target these real failure modes instead of the optimistic results of random train/test splits.
 - **Explainable, auditable decisions.** Pairing fast tree-based scoring with per-transaction SHAP explanations gives fraud analysts a human-readable reason for each flag — useful for dispute resolution, customer communication, and RBI-facing audit and compliance work.
 
 **What scaling to a real bank would still require:**
@@ -129,7 +135,7 @@ pip install -r requirements.txt
 # Windows (MSYS2 UCRT64 shell): bash cpp_engine/build_win.sh
 # Linux:                        bash cpp_engine/build_linux.sh
 
-# 5. Run the test suite (expect 36 passed with the C++ library built)
+# 5. Run the test suite (expect 45 passed with the C++ library built)
 pytest -v
 ```
 
@@ -138,6 +144,9 @@ pytest -v
 ```bash
 # Test-period AUPRC for all four models
 python -c "import json; d=json.load(open('ml/artifacts/model_comparison.json')); [print(m['name'], round(m['test']['auprc'], 3)) for m in d['models']]"
+
+# Top 3 global SHAP features and test-split drift status
+python -c "import json; s=json.load(open('xai_drift/outputs/shap_global.json')); d=json.load(open('xai_drift/outputs/drift_report.json')); print('Top SHAP:', [(f['name'], f['mean_abs_shap']) for f in s['features'][:3]]); print('Drift:', [(c['target'], c['dataset_drift']) for c in d['comparisons']])"
 
 # Tracked demo stream: shape and fraud count
 python -c "import pandas as pd; df=pd.read_parquet('data/demo_stream.parquet'); print(df.shape, int(df['isFraud'].sum()))"
@@ -151,6 +160,7 @@ python cpp_engine/benchmark.py
 ```bash
 python data/prepare_dataset.py --input data/paysim.csv --output-dir data
 python -m ml.train
+python -m xai_drift.generate_reports
 ```
 
 ---
@@ -162,6 +172,7 @@ python -m ml.train
 | `cpp_engine/` | `feature_extractor.cpp`, build scripts, `wrapper.py`, `benchmark.py`, `benchmark_results.json` |
 | `data/` | `prepare_dataset.py`, `split_metadata.json`, `demo_stream.parquet` |
 | `ml/` | `train.py`, `evaluate.py`, `artifacts/lightgbm_model.txt`, `artifacts/model_comparison.json` |
-| `tests/` | `test_cpp_parity.py`, `test_no_leakage.py`, `test_ml_pipeline.py` |
-| `xai_drift/`, `app/` | Placeholders on `main`; work lives on `feat/xai-drift` and `feat/ui-deploy` |
+| `xai_drift/` | `drift_monitor.py`, `shap_explainer.py`, `generate_reports.py`, `outputs/drift_report.json`, `outputs/shap_global.json` |
+| `tests/` | `test_cpp_parity.py`, `test_no_leakage.py`, `test_ml_pipeline.py`, `test_drift.py`, `test_shap.py` |
+| `app/` | Placeholder on `main`; work lives on `feat/ui-deploy` |
 | `ARCHITECTURE.md` | Feature contract, C ABI, split rules, JSON schemas |
