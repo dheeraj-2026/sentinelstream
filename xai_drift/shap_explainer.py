@@ -12,10 +12,10 @@ import numpy as np
 import pandas as pd
 import shap
 
-from xai_drift.drift_monitor import FEATURE_COLUMNS
+from xai_drift.drift_monitor import FEATURE_COLUMNS, ROOT
 
-DEFAULT_MODEL_PATH = Path("ml/artifacts/lightgbm_model.txt")
-DEFAULT_GLOBAL_OUTPUT_PATH = Path("xai_drift/outputs/shap_global.json")
+DEFAULT_MODEL_PATH = ROOT / "ml/artifacts/lightgbm_model.txt"
+DEFAULT_GLOBAL_OUTPUT_PATH = ROOT / "xai_drift/outputs/shap_global.json"
 
 
 class SentinelShapExplainer:
@@ -27,6 +27,9 @@ class SentinelShapExplainer:
             raise FileNotFoundError(f"LightGBM model not found at: {self.model_path}")
 
         self.booster = lgb.Booster(model_file=str(self.model_path))
+        assert self.booster.num_feature() == len(FEATURE_COLUMNS), (
+            f"Expected {len(FEATURE_COLUMNS)} features, got {self.booster.num_feature()}"
+        )
         self.explainer = shap.TreeExplainer(self.booster)
 
     def _compute_raw_shap(self, df: pd.DataFrame) -> Any:

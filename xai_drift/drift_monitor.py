@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 from scipy.stats import ks_2samp
 
+ROOT = Path(__file__).resolve().parents[1]
+
 FEATURE_COLUMNS: list[str] = [
     "amount",
     "type_code",
@@ -51,10 +53,11 @@ def compute_continuous_psi(
     n_bins: int = 10,
     epsilon: float = EPSILON,
 ) -> float:
+    """Compute PSI using 10 quantile bins from reference with +-inf outer edges."""
     ref = np.asarray(reference, dtype=np.float64)
     tgt = np.asarray(target, dtype=np.float64)
-    ref = ref[~np.isnan(ref)]
-    tgt = tgt[~np.isnan(tgt)]
+    ref = ref[np.isfinite(ref)]
+    tgt = tgt[np.isfinite(tgt)]
 
     if ref.size == 0 or tgt.size == 0:
         return 0.0
@@ -78,6 +81,7 @@ def compute_discrete_psi(
     target: np.ndarray,
     epsilon: float = EPSILON,
 ) -> float:
+    """Compute PSI using exact category frequencies for discrete features."""
     ref = np.asarray(reference)
     tgt = np.asarray(target)
 
@@ -103,6 +107,7 @@ def compute_feature_drift(
     target_df: pd.DataFrame,
     feature_columns: list[str] = FEATURE_COLUMNS,
 ) -> list[dict[str, Any]]:
+    """Compute PSI and 2-sample KS-test metrics for all 12 schema features."""
     results: list[dict[str, Any]] = []
 
     for col in feature_columns:
@@ -138,22 +143,21 @@ def evaluate_split_drift(
     reference_df: pd.DataFrame,
     target_df: pd.DataFrame,
     target_name: str,
-    ref_scores: np.ndarray | None = None,
-    target_scores: np.ndarray | None = None,
+    ref_scores: np.ndarray,
+    target_scores: np.ndarray,
 ) -> dict[str, Any]:
+    """Build one comparison entry ('val' or 'test') matching ARCHITECTURE.md 5c."""
+    if ref_scores is None or target_scores is None:
+        raise ValueError("ref_scores and target_scores must be provided for prediction_drift.")
+
     feature_metrics = compute_feature_drift(reference_df, target_df)
     alert_count = sum(1 for item in feature_metrics if item["status"] == "alert")
 
-    if ref_scores is not None and target_scores is not None:
-        ref_s = np.clip(np.asarray(ref_scores, dtype=np.float64), 0.0, 1.0)
-        tgt_s = np.clip(np.asarray(target_scores, dtype=np.float64), 0.0, 1.0)
-        pred_psi = compute_continuous_psi(ref_s, tgt_s)
-        mean_ref = float(np.mean(ref_s))
-        mean_tgt = float(np.mean(tgt_s))
-    else:
-        pred_psi = 0.0
-        mean_ref = 0.0
-        mean_tgt = 0.0
+    ref_s = np.clip(np.asarray(ref_scores, dtype=np.float64), 0.0, 1.0)
+    tgt_s = np.clip(np.asarray(target_scores, dtype=np.float64), 0.0, 1.0)
+    pred_psi = compute_continuous_psi(ref_s, tgt_s)
+    mean_ref = float(np.mean(ref_s))
+    mean_tgt = float(np.mean(tgt_s))
 
     return {
         "target": target_name,
@@ -172,11 +176,12 @@ def generate_drift_report(
     train_df: pd.DataFrame,
     val_df: pd.DataFrame,
     test_df: pd.DataFrame,
-    train_scores: np.ndarray | None = None,
-    val_scores: np.ndarray | None = None,
-    test_scores: np.ndarray | None = None,
-    output_path: str | Path = "xai_drift/outputs/drift_report.json",
+    train_scores: np.ndarray,
+    val_scores: np.ndarray,
+    test_scores: np.ndarray,
+    output_path: str | Path = ROOT / "xai_drift/outputs/drift_report.json",
 ) -> dict[str, Any]:
+    """Generate and save schema-valid xai_drift/outputs/drift_report.json."""
     report: dict[str, Any] = {
         "schema_version": "1.0.0",
         "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
@@ -216,6 +221,7 @@ def inject_drift(
     drift_intensity: float = 0.0,
     seed: int = 42,
 ) -> pd.DataFrame:
+    """Interactive drift-injection helper for the Streamlit 'Inject Drift' slider (0.0 to 1.0)."""
     intensity = float(np.clip(drift_intensity, 0.0, 1.0))
     drifted = df.copy()
     if intensity == 0.0:
