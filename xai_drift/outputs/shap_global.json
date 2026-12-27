@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-27T14:40:48.916281Z",
+  "model": "lightgbm",
+  "background": "train",
+  "n_explained": 500,
+  "features": [
+    {
+      "name": "is_merchant_dest",
+      "mean_abs_shap": 1.275276,
+      "rank": 1
+    },
+    {
+      "name": "type_code",
+      "mean_abs_shap": 0.878468,
+      "rank": 2
+    },
+    {
+      "name": "oldbalanceOrg",
+      "mean_abs_shap": 0.583652,
+      "rank": 3
+    },
+    {
+      "name": "amount",
+      "mean_abs_shap": 0.56589,
+      "rank": 4
+    },
+    {
+      "name": "oldbalanceDest",
+      "mean_abs_shap": 0.415399,
+      "rank": 5
+    },
+    {
+      "name": "time_since_last_dest_tx",
+      "mean_abs_shap": 0.247906,
+      "rank": 6
+    },
+    {
+      "name": "hour_of_day",
+      "mean_abs_shap": 0.14889,
+      "rank": 7
+    },
+    {
+      "name": "dest_rolling_mean_amt",
+      "mean_abs_shap": 0.104402,
+      "rank": 8
+    },
+    {
+      "name": "dest_tx_count",
+      "mean_abs_shap": 0.08535,
+      "rank": 9
+    },
+    {
+      "name": "amount_zscore_dest",
+      "mean_abs_shap": 0.075486,
+      "rank": 10
+    },
+    {
+      "name": "orig_tx_count",
+      "mean_abs_shap": 0.0,
+      "rank": 11
+    },
+    {
+      "name": "orig_rolling_mean_amt",
+      "mean_abs_shap": 0.0,
+      "rank": 12
+    }
+  ]
+}

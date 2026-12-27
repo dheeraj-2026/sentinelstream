@@ -1,0 +1,205 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-27T14:40:47.405908Z",
+  "reference": "train",
+  "thresholds": {
+    "psi_warn": 0.1,
+    "psi_alert": 0.25,
+    "ks_pvalue": 0.01,
+    "dataset_drift_min_alert_features": 3
+  },
+  "comparisons": [
+    {
+      "target": "val",
+      "n_rows": 14899,
+      "features": [
+        {
+          "name": "amount",
+          "psi": 0.00892,
+          "ks_stat": 0.041342,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "type_code",
+          "psi": 0.01295,
+          "ks_stat": 0.029623,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "hour_of_day",
+          "psi": 12.374093,
+          "ks_stat": 0.600616,
+          "ks_pvalue": 0.0,
+          "status": "alert"
+        },
+        {
+          "name": "is_merchant_dest",
+          "psi": 0.00736,
+          "ks_stat": 0.040834,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "oldbalanceOrg",
+          "psi": 0.007598,
+          "ks_stat": 0.0361,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "oldbalanceDest",
+          "psi": 0.003351,
+          "ks_stat": 0.032581,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "orig_tx_count",
+          "psi": 0.0,
+          "ks_stat": 0.000499,
+          "ks_pvalue": 1.0,
+          "status": "ok"
+        },
+        {
+          "name": "dest_tx_count",
+          "psi": 0.002369,
+          "ks_stat": 0.029201,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "orig_rolling_mean_amt",
+          "psi": 0.0,
+          "ks_stat": 0.000499,
+          "ks_pvalue": 1.0,
+          "status": "ok"
+        },
+        {
+          "name": "dest_rolling_mean_amt",
+          "psi": 0.002288,
+          "ks_stat": 0.029522,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "amount_zscore_dest",
+          "psi": 0.00306,
+          "ks_stat": 0.013601,
+          "ks_pvalue": 0.021167,
+          "status": "ok"
+        },
+        {
+          "name": "time_since_last_dest_tx",
+          "psi": 0.008235,
+          "ks_stat": 0.040854,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        }
+      ],
+      "prediction_drift": {
+        "psi": 0.004459,
+        "mean_score_reference": 0.007614,
+        "mean_score_target": 0.007469
+      },
+      "dataset_drift": false
+    },
+    {
+      "target": "test",
+      "n_rows": 14899,
+      "features": [
+        {
+          "name": "amount",
+          "psi": 0.03515,
+          "ks_stat": 0.086937,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "type_code",
+          "psi": 0.082653,
+          "ks_stat": 0.11576,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "hour_of_day",
+          "psi": 26.324251,
+          "ks_stat": 1.0,
+          "ks_pvalue": 0.0,
+          "status": "alert"
+        },
+        {
+          "name": "is_merchant_dest",
+          "psi": 0.049846,
+          "ks_stat": 0.108154,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "oldbalanceOrg",
+          "psi": 0.010219,
+          "ks_stat": 0.033908,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "oldbalanceDest",
+          "psi": 0.013358,
+          "ks_stat": 0.076299,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "orig_tx_count",
+          "psi": 0.0,
+          "ks_stat": 0.00023,
+          "ks_pvalue": 1.0,
+          "status": "ok"
+        },
+        {
+          "name": "dest_tx_count",
+          "psi": 0.017052,
+          "ks_stat": 0.078332,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "orig_rolling_mean_amt",
+          "psi": 0.0,
+          "ks_stat": 0.000383,
+          "ks_pvalue": 1.0,
+          "status": "ok"
+        },
+        {
+          "name": "dest_rolling_mean_amt",
+          "psi": 0.014723,
+          "ks_stat": 0.078432,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "amount_zscore_dest",
+          "psi": 0.014453,
+          "ks_stat": 0.051143,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        },
+        {
+          "name": "time_since_last_dest_tx",
+          "psi": 0.031523,
+          "ks_stat": 0.085686,
+          "ks_pvalue": 0.0,
+          "status": "ok"
+        }
+      ],
+      "prediction_drift": {
+        "psi": 0.022678,
+        "mean_score_reference": 0.007614,
+        "mean_score_target": 0.007634
+      },
+      "dataset_drift": false
+    }
+  ]
+}
