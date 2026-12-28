@@ -1,0 +1,25 @@
+{
+  "paysim_reference_rates": {
+    "overall_fraud_rate": 0.00129,
+    "train_fraud_rate": 0.00082,
+    "test_fraud_rate": 0.00436,
+    "test_to_train_shift_ratio": 5.317
+  },
+  "demo_stream": {
+    "n_rows": 99325,
+    "n_steps": 4,
+    "step_min": 379,
+    "step_max": 382,
+    "fraud_count": 38,
+    "fraud_rate": 0.0003825824314120312,
+    "missing_values_total": 0,
+    "columns_match_expected_order": true,
+    "amount_summary": {
+      "mean": 134220.2196423861,
+      "median": 62099.33,
+      "p95": 411780.28999999864,
+      "max": 8317724.27
+    }
+  },
+  "split_metadata_present": true
+}

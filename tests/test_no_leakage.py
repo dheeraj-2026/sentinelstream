@@ -277,3 +277,52 @@ def test_load_raw_csv_rejects_missing_required_columns(tmp_path: Path):
     pd.DataFrame({"step": [1], "amount": [10.0]}).to_csv(bad_csv, index=False)
     with pytest.raises(ValueError, match="Missing required raw PaySim columns"):
         prep.load_raw_csv(bad_csv)
+
+def test_stream_simulator_batches_steps_and_schema_rejections(tmp_path: Path):
+    from data.stream_simulator import StreamSimulator
+
+    sim = StreamSimulator.from_parquet()
+    stats = sim.stats
+    assert stats.n_rows == 99_325
+    assert stats.fraud_count == 38
+    assert stats.step_min <= stats.step_max
+
+    batches = list(sim.iter_batches(batch_size=500))
+    assert sum(len(b) for b in batches) == stats.n_rows
+    for batch in batches:
+        assert list(batch.columns) == ["step", *EXPECTED_FEATURES, "isFraud"]
+        assert FORBIDDEN_COLUMNS.isdisjoint(batch.columns)
+
+    steps = [step_val for step_val, _ in sim.iter_steps()]
+    assert steps == sorted(steps)
+
+    # Reject non-monotonic step order.
+    bad_df = batches[0].copy()
+    bad_df["step"] = [2, 1] + list(bad_df["step"].iloc[2:]) if len(bad_df) >= 2 else bad_df["step"]
+    if len(bad_df) >= 2:
+        with pytest.raises(ValueError, match="sorted non-decreasing"):
+            StreamSimulator(bad_df)
+
+    # Reject invalid batch_size.
+    with pytest.raises(ValueError, match="batch_size"):
+        list(sim.iter_batches(0))
+
+    # Reject missing parquet file.
+    with pytest.raises(FileNotFoundError):
+        StreamSimulator.from_parquet(tmp_path / "missing.parquet")
+
+
+def test_same_step_tie_order_does_not_leak_features(synthetic_raw_df: pd.DataFrame):
+    base = prep.build_features(synthetic_raw_df)
+    reversed_raw = synthetic_raw_df.iloc[::-1].reset_index(drop=True)
+    rev = prep.build_features(reversed_raw)
+
+    base_sorted = base.sort_values(["step", "amount", "type_code", "oldbalanceOrg"], kind="mergesort").reset_index(drop=True)
+    rev_sorted = rev.sort_values(["step", "amount", "type_code", "oldbalanceOrg"], kind="mergesort").reset_index(drop=True)
+
+    pd.testing.assert_frame_equal(
+        base_sorted[EXPECTED_FEATURES],
+        rev_sorted[EXPECTED_FEATURES],
+        rtol=1e-6,
+        atol=1e-6,
+    )
