@@ -37,6 +37,9 @@ def validate_stream_schema(df: pd.DataFrame) -> None:
     missing = [col for col in REQUIRED_STREAM_COLUMNS if col not in df.columns]
     if missing:
         raise ValueError(f"Missing required stream columns: {missing}")
+    extra = sorted(set(df.columns) - set(REQUIRED_STREAM_COLUMNS))
+    if extra:
+        raise ValueError(f"Unexpected/forbidden stream columns: {extra}")
 
     if not df.empty:
         if not pd.api.types.is_integer_dtype(df["step"]):
@@ -63,7 +66,8 @@ class StreamSimulator:
     def __init__(self, df: pd.DataFrame, *, validate: bool = True) -> None:
         if validate:
             validate_stream_schema(df)
-        self._df = df.reset_index(drop=True).copy()
+        ordered_cols = [c for c in REQUIRED_STREAM_COLUMNS if c in df.columns]
+        self._df = df.loc[:, ordered_cols].reset_index(drop=True).copy()
 
     @classmethod
     def from_parquet(cls, path: str | Path = DEFAULT_STREAM_PATH, *, validate: bool = True) -> "StreamSimulator":

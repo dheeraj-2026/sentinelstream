@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -29,15 +30,40 @@ def build_audit_summary(
     stream_df = pd.read_parquet(demo_stream_path)
     meta = json.loads(metadata_path.read_text(encoding="utf-8")) if metadata_path.is_file() else {}
 
-    shift_ratio = PAYSIM_TEST_FRAUD_RATE / PAYSIM_TRAIN_FRAUD_RATE
+    dataset_meta = meta.get("dataset", {}) if isinstance(meta, dict) else {}
+    split_meta = meta.get("split", {}) if isinstance(meta, dict) else {}
+
+    def _split_rate(split_name: str, fallback: float) -> float:
+        part = split_meta.get(split_name, {}) if isinstance(split_meta, dict) else {}
+        n_rows = part.get("n_rows")
+        n_fraud = part.get("n_fraud")
+        if n_rows and n_fraud is not None:
+            return float(n_fraud) / float(n_rows)
+        return fallback
+
+    ds_rows = dataset_meta.get("n_rows")
+    ds_fraud = dataset_meta.get("n_fraud")
+    overall_rate = (
+        float(ds_fraud) / float(ds_rows)
+        if ds_rows and ds_fraud is not None
+        else float(dataset_meta.get("fraud_rate", PAYSIM_OVERALL_FRAUD_RATE))
+    )
+    train_rate = _split_rate("train", PAYSIM_TRAIN_FRAUD_RATE)
+    val_rate = _split_rate("val", 0.0)
+    test_rate = _split_rate("test", PAYSIM_TEST_FRAUD_RATE)
+    shift_ratio = (test_rate / train_rate) if train_rate else 0.0
+
     demo_fraud_count = int((stream_df["isFraud"] == 1).sum())
     demo_n_rows = int(len(stream_df))
 
     summary = {
+        "schema_version": "1.0.0",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
         "paysim_reference_rates": {
-            "overall_fraud_rate": PAYSIM_OVERALL_FRAUD_RATE,
-            "train_fraud_rate": PAYSIM_TRAIN_FRAUD_RATE,
-            "test_fraud_rate": PAYSIM_TEST_FRAUD_RATE,
+            "overall_fraud_rate": overall_rate,
+            "train_fraud_rate": train_rate,
+            "val_fraud_rate": val_rate,
+            "test_fraud_rate": test_rate,
             "test_to_train_shift_ratio": round(shift_ratio, 3),
         },
         "demo_stream": {
