@@ -1,79 +1,178 @@
 # SentinelStream
 
-> **Status:** Active development — temporary repository overview for teammates on `main`.
-
-## 1. Project Overview
-
-**SentinelStream** is a real-time financial fraud detection system built on the PaySim dataset. It combines a zero-copy **C++17 / OpenMP** causal behavioral feature engine, a leak-free **4-model ML pipeline** (Logistic Regression, Isolation Forest, Random Forest, LightGBM), **SHAP explainability & PSI/KS drift monitoring**, and a **Streamlit + Plotly Command Center**.
+> A research-grade prototype of a real-time payment fraud detection engine.
+> Technical contract and design details: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ---
 
-## 2. Current Build Status
+## 1. What SentinelStream Is
 
-| Module | Owner | Branch | Status |
-|---|---|---|---|
-| `cpp_engine/` & `ARCHITECTURE.md` | Dheeraj | `feat/cpp-engine` | **Done & Merged** |
-| `data/` | Nandana | `feat/data-pipeline` | **Core Pipeline & Leakage Tests Done** *(Stream simulator & EDA pending)* |
-| `ml/` | Aditya | `feat/ml-models` | **Pending** |
-| `xai_drift/` | Shreya | `feat/xai-drift` | **Pending** |
-| `app/` | Triyam | `feat/ui-deploy` | **Pending** |
+SentinelStream is a **small, research-grade prototype** of the kind of fraud engine a bank runs on every payment. Its job is to flag a fraudulent transfer **before the money leaves the account**, not hours later.
+
+To make that realistic, the system only uses information that exists **at the moment a payment is started**: the amount, the type, the balances *before* the transfer, and the earlier history of the sender and receiver. It never looks at anything that happens afterwards (no post-transaction balances, no future transactions). This is called strict **pre-authorization** scoring with **zero future-data leakage**.
+
+It is built and tested on **PaySim**, a public synthetic dataset of **6,362,620** mobile-money transactions, of which **8,213 (0.129%)** are fraud.
 
 ---
 
-## 3. Verified Engineering Highlights (So Far)
+## 2. What Is Done So Far (Verified on `main`)
 
-### C++17 / OpenMP Feature Engine Benchmark
-Measured on **200,000 synthetic rows** (`cpp_engine/benchmark_results.json`, median of 5 timed runs for C++ vs. 1 run for Pure Python; `max_abs_diff_vs_python = 2.84e-14`, zero-copy `ctypes` ABI):
+| Milestone | Status |
+|---|---|
+| High-speed C++17 feature engine (12 features, Python bindings, parity tests) | ✅ Done on `main` |
+| Leak-free chronological data pipeline on PaySim | ✅ Done on `main` |
+| 4-model ML benchmark + stabilized LightGBM (primary model) | ✅ Done on `main` |
+| Automated quality guardrails (45 `pytest` tests, all passing) | ✅ Done on `main` |
+| Explainability (SHAP) + drift monitoring (PSI/KS) — `feat/xai-drift` | ✅ Done on `main` |
+| Stream simulator + exploratory data analysis — `feat/data-pipeline` | 🔄 In progress (no unmerged commits yet) |
+| 4-tab Streamlit Command Center — `feat/ui-deploy` | 🔄 In progress (no unmerged commits yet) |
 
-| Configuration | Latency (ms) | Speedup vs. Python | Peak RSS (MB) |
-|---|---:|---:|---:|
-| Pure Python | 451.04 | 1.00× | 109.69 |
-| C++ OpenMP (1 thread) | 18.57 | 24.29× | 52.38 |
-| C++ OpenMP (2 threads) | 12.83 | 35.15× | 52.38 |
-| C++ OpenMP (4 threads) | **11.98** | **37.66×** | 52.58 |
-| C++ OpenMP (8 threads) | 13.94 | 32.35× | 52.65 |
+### 2.1 High-speed C++17 feature engine — `cpp_engine/`
 
-*Note (Amdahl's Law):* At 8 threads on 200k rows, the sequential `O(n)` validation + counting-sort phase and thread/memory contention outweigh additional entity-walk parallelism, causing latency to dip slightly below the 4-thread peak (`37.66×`).
+- Computes the **12 features** the model uses. Six are behavioral "velocity" features computed in C++ (e.g. how many earlier transactions the sender has made, how unusual this amount is for the receiver, hours since the receiver was last paid).
+- Every feature is **causal**: a transaction can only see transactions from strictly earlier time steps.
+- Called from Python with zero data copying (`cpp_engine/wrapper.py`), and automatically checked against a pure-Python reference implementation.
+- **Measured speed** (`cpp_engine/benchmark_results.json`, 200,000 synthetic rows, 8-CPU Windows laptop):
 
-### PaySim Chronological Split (`data/split_metadata.json`)
-- **Dataset:** `6,362,620` rows (`8,213` fraud, `0.129%` fraud rate), stable-sorted by `step` and step-snapped at `s1 = 323`, `s2 = 378` with **zero temporal or post-transaction leakage** (`max(step_train) < min(step_val) < min(step_test)`):
-  - **Train:** `4,463,587` rows (`70.15%`) · `3,643` fraud · steps `1–323`
-  - **Val:** `980,416` rows (`15.41%`) · `564` fraud · steps `324–378`
-  - **Test:** `918,617` rows (`14.44%`) · `4,006` fraud · steps `379–743`
-- **Tracked Demo Stream:** `data/demo_stream.parquet` — **2.92 MB** (`3,062,482` bytes), `99,325` rows (`38` fraud, steps `379–382`, test partition only, all 12 precomputed causal features).
+| Engine | Time | Speedup vs. Python |
+|---|---:|---:|
+| Pure Python | 451.0 ms | 1.0× |
+| C++ (1 thread) | 18.6 ms | 24.3× |
+| C++ (4 threads, best) | **12.0 ms** | **37.7×** |
+| C++ (8 threads) | 13.9 ms | 32.4× |
 
-### Test Suite
-- **32 / 32 `pytest` tests passing** — `24` C++ parity, zero-copy & ABI tests + `8` chronological leakage, causality & schema tests.
+C++ and Python outputs match to within 2.8 × 10⁻¹⁴ (floating-point noise).
+
+### 2.2 Leak-free data pipeline — `data/`
+
+- All 6,362,620 PaySim rows are sorted by time and split **chronologically** (the model is always tested on the *future*, never on a random shuffle). Source: `data/split_metadata.json`.
+
+| Split | Rows | Fraud cases | Time steps (hours) |
+|---|---:|---:|---|
+| Train | 4,463,587 | 3,643 | 1–323 |
+| Validation | 980,416 | 564 | 324–378 |
+| Test | 918,617 | 4,006 | 379–743 |
+
+- Post-transaction fields (`newbalanceOrig`, `newbalanceDest`) and the simulator's own rule flag (`isFlaggedFraud`) are **banned**; a test fails if they ever reach the model.
+- A small tracked sample, `data/demo_stream.parquet` (99,325 test-period rows, 38 fraud), lets the future app run without the full dataset.
+
+### 2.3 Four-model benchmark + stabilized LightGBM — `ml/`
+
+Results on the **held-out test period**, from `ml/artifacts/model_comparison.json`. Decision thresholds were chosen on the validation period only.
+
+| Model | AUPRC | Precision | Recall | F1 | False alarms | Frauds caught |
+|---|---:|---:|---:|---:|---:|---:|
+| Isolation Forest (unsupervised) | 0.019 | 2.7% | 22.2% | 0.048 | 32,289 | 888 / 4,006 |
+| Logistic Regression | 0.149 | 14.0% | 32.7% | 0.196 | 8,086 | 1,311 / 4,006 |
+| Random Forest | 0.845 | 95.8% | 66.8% | 0.787 | 118 | 2,677 / 4,006 |
+| **LightGBM (primary)** | **0.924** | **96.2%** | **77.8%** | **0.860** | **124** | **3,118 / 4,006** |
+
+**Why not just report accuracy?** Fraud is only ~0.13% of transactions, so a model that approves *everything* would be 99.87% "accurate" and catch zero fraud. What matters is **precision** (when we block a payment, are we right?) and **AUPRC** (how well the model ranks fraud above legitimate traffic across all thresholds). LightGBM catches 78% of test-period fraud while wrongly flagging just 124 of 914,611 legitimate payments (~0.01%).
+
+**Stabilization fix:** fraud is so rare that LightGBM weights each fraud case ~306× more heavily than a normal one, which can make individual tree-leaf values blow up during training. Capping each leaf's update (`max_delta_step=1.0`), adding L2 regularization (`reg_lambda=1.0`), and disabling `boost_from_average` keeps training numerically stable (`ml/train.py`).
+
+### 2.4 Explainability & drift monitoring — `xai_drift/`
+
+- **Global & local SHAP** (`xai_drift/shap_explainer.py`, `xai_drift/outputs/shap_global.json`): TreeSHAP over the primary LightGBM model (500 train background samples) ranks `is_merchant_dest` (#1, mean |SHAP| `1.334`), `type_code` (#2, `0.882`), and `oldbalanceOrg` (#3, `0.588`) as the top global drivers, and supports live single-transaction explanations (~10 ms/row) for the dashboard.
+- **PSI / KS drift monitoring** (`xai_drift/drift_monitor.py`, `xai_drift/outputs/drift_report.json`): Compares full `val` (980,416 rows) and `test` (918,617 rows) splits against `train` across all 12 features plus prediction scores. Only `time_since_last_dest_tx` triggers a PSI alert (`val = 0.268`, `test = 0.647`, reflecting longer inter-transaction gaps in later hours), while `hour_of_day` is a `warn` on `test` (`0.112`); `dataset_drift` remains `false` on both splits (`< 3` alert features). Includes an `inject_drift` helper for interactive dashboard stress-testing.
+
+### 2.5 Automated quality guardrails — `tests/`
+
+**45 / 45 `pytest` tests pass** on `main`:
+
+| File | Tests | What it checks |
+|---|---:|---|
+| `tests/test_cpp_parity.py` | 24 | C++ matches Python, zero-copy calls, ABI/error handling |
+| `tests/test_no_leakage.py` | 8 | Chronological split, banned features, causality |
+| `tests/test_drift.py` | 6 | PSI/KS drift stability, `inject_drift`, schema validation (§5c) |
+| `tests/test_ml_pipeline.py` | 4 | Model artifacts + JSON Schema (Draft 2020-12) validation (§5a) |
+| `tests/test_shap.py` | 3 | Single-row TreeSHAP + global SHAP schema validation (§5b) |
+
+### 2.6 Next milestones (branches not yet merged into `main`)
+
+- **Stream simulator & EDA** (`feat/data-pipeline`): replay transactions as a live stream and document data exploration.
+- **Streamlit Command Center** (`feat/ui-deploy`): 4 tabs — Live Stream, Model Comparison, Explainability, Drift Monitor.
 
 ---
 
-## 4. Teammate Quick-Start
+## 3. What This Architecture Could Mean for Indian Banks at Scale
 
-> **Before writing code:** Read [`ARCHITECTURE.md`](ARCHITECTURE.md) first — it defines the 12-feature contract, C ABI, split invariants, and exact JSON schemas. **Never push directly to `main`**; always work on your `feat/...` branch and open a Pull Request.
+> [!IMPORTANT]
+> SentinelStream is an **academic miniature**: one machine, one C++ library, and a synthetic dataset. The numbers above are PaySim results, not real-bank results. This section describes what the same **architectural pattern** would address on real Indian payment rails (**UPI, IMPS, NEFT/RTGS, and card networks**).
+
+- **Decisions before settlement, not after.** UPI alone handles hundreds of millions of transactions a day under tight latency budgets. Computing behavioral features in compiled C++ (37.7× faster than Python in our batch benchmark) is the kind of design that lets fraud scoring fit *inside* the authorization window — targeting sub-millisecond decisions — so a scam is stopped before funds reach a mule account, not traced hours later after they have been layered away.
+- **Fewer blocked genuine customers.** Tuning for precision and AUPRC rather than accuracy means catching most fraud while keeping false declines rare. At bank scale, every false decline is a frustrated customer and a call-center ticket — especially during peaks like festival sales and salary days.
+- **Built for extreme imbalance and changing scams.** Real traffic is well over 99.8% legitimate, and fraud tactics shift constantly (mule accounts, "digital arrest" and phishing bursts, rapid pass-through transfers). Chronological validation, a stabilized gradient-boosting model, and live PSI/KS drift alerts on `main` target these real failure modes instead of the optimistic results of random train/test splits.
+- **Explainable, auditable decisions.** Pairing fast tree-based scoring with per-transaction SHAP explanations gives fraud analysts a human-readable reason for each flag — useful for dispute resolution, customer communication, and RBI-facing audit and compliance work.
+
+**What scaling to a real bank would still require:**
+
+- **Distributed, streaming infrastructure:** per-account state held in a distributed store and updated by a stream processor (e.g. Kafka + Flink), with high availability, instead of a single in-memory process.
+- **Richer real-world signals and integration:** account-graph / mule-network features, device fingerprints and location, plus integration with NPCI switches and the bank's core banking system (CBS), validated on real labeled bank data.
+
+---
+
+## 4. Quick Start (Run Locally & Verify)
+
+Requires Python 3.10+ (developed on Python 3.12).
 
 ```bash
-# 1. Clone the repository
+# 1. Clone
 git clone https://github.com/dheeraj-2026/sentinelstream.git
 cd sentinelstream
 
-# 2. Checkout your assigned feature branch (replace with your branch name)
-git checkout -b feat/ml-models origin/main
-# (or if your branch already exists on remote: git checkout feat/data-pipeline)
-
-# 3. Create & activate a virtual environment
+# 2. Create and activate a virtual environment
 python -m venv .venv
 # Windows (PowerShell):
 .venv\Scripts\Activate.ps1
 # macOS / Linux:
 source .venv/bin/activate
 
-# 4. Install dependencies
+# 3. Install dependencies
 pip install -r requirements.txt
 
-# 5. (Optional) Rebuild the C++ shared library if not present locally
-# Windows (MSYS2 UCRT64): bash cpp_engine/build_win.sh
-# Linux:                  bash cpp_engine/build_linux.sh
+# 4. (Optional) Build the C++ library — without it, the 24 C++ parity tests are skipped
+# Windows (MSYS2 UCRT64 shell): bash cpp_engine/build_win.sh
+# Linux:                        bash cpp_engine/build_linux.sh
 
-# 6. Verify your setup
+# 5. Run the test suite (expect 45 passed with the C++ library built)
 pytest -v
 ```
+
+**Inspect the existing results (no dataset download needed):**
+
+```bash
+# Test-period AUPRC for all four models
+python -c "import json; d=json.load(open('ml/artifacts/model_comparison.json')); [print(m['name'], round(m['test']['auprc'], 3)) for m in d['models']]"
+
+# Top 3 global SHAP features and test-split drift status
+python -c "import json; s=json.load(open('xai_drift/outputs/shap_global.json')); d=json.load(open('xai_drift/outputs/drift_report.json')); print('Top SHAP:', [(f['name'], f['mean_abs_shap']) for f in s['features'][:3]]); print('Drift:', [(c['target'], c['dataset_drift']) for c in d['comparisons']])"
+
+# Tracked demo stream: shape and fraud count
+python -c "import pandas as pd; df=pd.read_parquet('data/demo_stream.parquet'); print(df.shape, int(df['isFraud'].sum()))"
+
+# Re-run the C++ vs. Python benchmark (needs the C++ library; overwrites cpp_engine/benchmark_results.json)
+python cpp_engine/benchmark.py
+```
+
+**Rebuild the full pipeline** (requires the PaySim CSV placed at `data/paysim.csv`, which is not tracked in git):
+
+```bash
+python data/prepare_dataset.py --input data/paysim.csv --output-dir data
+python -m ml.train
+python -m xai_drift.generate_reports
+```
+
+---
+
+## Repository Layout
+
+| Path | Contents |
+|---|---|
+| `cpp_engine/` | `feature_extractor.cpp`, build scripts, `wrapper.py`, `benchmark.py`, `benchmark_results.json` |
+| `data/` | `prepare_dataset.py`, `split_metadata.json`, `demo_stream.parquet` |
+| `ml/` | `train.py`, `evaluate.py`, `artifacts/lightgbm_model.txt`, `artifacts/model_comparison.json` |
+| `xai_drift/` | `drift_monitor.py`, `shap_explainer.py`, `generate_reports.py`, `outputs/drift_report.json`, `outputs/shap_global.json` |
+| `tests/` | `test_cpp_parity.py`, `test_no_leakage.py`, `test_ml_pipeline.py`, `test_drift.py`, `test_shap.py` |
+| `app/` | Placeholder on `main`; work lives on `feat/ui-deploy` |
+| `ARCHITECTURE.md` | Feature contract, C ABI, split rules, JSON schemas |
