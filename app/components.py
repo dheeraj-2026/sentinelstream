@@ -20,7 +20,7 @@ FEATURES = ["amount", "type_code", "hour_of_day", "is_merchant_dest", "oldbalanc
 def load_json(path: Path):
     """Return parsed JSON, or None if the file is missing/broken (tabs then show a friendly notice)."""
     try:
-        return json.loads(Path(path).read_text())
+        return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
@@ -135,6 +135,9 @@ def drift_status(psi_value):
 
 
 def drift_table(features):
+    if not features:
+        st.caption("No drift metrics available.")
+        return
     df = pd.DataFrame(features)[["name", "psi", "ks_stat", "ks_pvalue", "status"]]
     st.dataframe(df, **STRETCH, hide_index=True, column_config={
         "psi": st.column_config.NumberColumn("PSI", format="%.3f"),
