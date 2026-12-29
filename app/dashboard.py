@@ -329,8 +329,8 @@ with t1:
         vol = seen.groupby("step").size().tail(48)
         alr = alerts.groupby("step").size().reindex(vol.index, fill_value=0)
         a, b = st.columns(2)
-        a.plotly_chart(C.volume_line(vol.index, vol.values, theme=theme), config=C.PLOTLY_CONFIG, **C.STRETCH)
-        b.plotly_chart(C.alert_bars(alr.index, alr.values, theme=theme), config=C.PLOTLY_CONFIG, **C.STRETCH)
+        C.render_plotly(C.volume_line(vol.index, vol.values, theme=theme), host=a)
+        C.render_plotly(C.alert_bars(alr.index, alr.values, theme=theme), host=b)
         C.section_header(
             "Pre-Authorization Fraud Alert Queue",
             meta=f"LATEST {min(len(alerts), 10)} OF {len(alerts):,} BLOCKS",
@@ -413,12 +413,12 @@ with t2:
         format_func=lambda m: METRIC_LABELS.get(m, m.upper()),
     )
     a, b = st.columns(2)
-    a.plotly_chart(C.metric_bars(cmp["models"], metric, theme=theme), config=C.PLOTLY_CONFIG, **C.STRETCH)
+    C.render_plotly(C.metric_bars(cmp["models"], metric, theme=theme), host=a)
     from sklearn.metrics import average_precision_score, precision_recall_curve
 
     pr, rc, _ = precision_recall_curve(df.isFraud, df.score)
     demo_auprc = float(average_precision_score(df.isFraud, df.score))
-    b.plotly_chart(C.pr_curve(pr, rc, demo_auprc, theme=theme), config=C.PLOTLY_CONFIG, **C.STRETCH)
+    C.render_plotly(C.pr_curve(pr, rc, demo_auprc, theme=theme), host=b)
 
     demo_frauds = int(stream_info["fraud_count"]) if stream_info else int(df["isFraud"].sum())
     demo_hrs = (
@@ -449,10 +449,9 @@ with t2:
     for row_start in range(0, len(models_list), 2):
         cols = st.columns(2)
         for col, m in zip(cols, models_list[row_start : row_start + 2]):
-            col.plotly_chart(
+            C.render_plotly(
                 C.confusion_heatmap(m["test"]["confusion_matrix"], m["name"], theme=theme),
-                config=C.PLOTLY_CONFIG,
-                **C.STRETCH,
+                host=col,
             )
     st.caption(
         "Banking translation: Top-left (TN) = genuine customers paid smoothly · Top-right (FP) = genuine customers inconvenienced by a false block · "
@@ -467,7 +466,7 @@ with t2:
     )
     if parsed_bench:
         labels, sp, rss, max_diff = parsed_bench
-        st.plotly_chart(C.speedup_bars(labels, sp, theme=theme), config=C.PLOTLY_CONFIG, **C.STRETCH)
+        C.render_plotly(C.speedup_bars(labels, sp, theme=theme))
         notes = []
         if any(r is not None for r in rss):
             notes.append("Peak RSS (MB): " + " · ".join(f"{l}: {r:.1f}" for l, r in zip(labels, rss) if r is not None))
@@ -494,7 +493,7 @@ with t3:
             meta=f"N = {sg.get('n_explained', 0):,} · BACKGROUND: {str(sg.get('background', 'train')).upper()}",
             subtitle="Overall ranking of the 12 pre-authorization clues by how strongly they move the model's fraud score.",
         )
-        st.plotly_chart(C.shap_global_bar(sg["features"], theme=theme), config=C.PLOTLY_CONFIG, **C.STRETCH)
+        C.render_plotly(C.shap_global_bar(sg["features"], theme=theme))
 
     pool = alerts.tail(50) if pos and len(alerts) else df.nlargest(50, "score")
     pool_meta = (
@@ -550,7 +549,7 @@ with t3:
 
     a, b = st.columns([1.95, 1.05])
     with a:
-        st.plotly_chart(C.shap_waterfall(contribs, base, theme=theme), config=C.PLOTLY_CONFIG, **C.STRETCH)
+        C.render_plotly(C.shap_waterfall(contribs, base, theme=theme))
         st.caption(f"Attribution engine: {src}")
     with b:
         C.status_banner(
@@ -612,10 +611,8 @@ with t4:
         n_split_alerts = sum(f["status"] == "alert" for f in cc["features"])
         a, b = st.columns([1.05, 1.95])
         with a:
-            st.plotly_chart(
-                C.psi_gauge(cc["prediction_drift"]["psi"], "Prediction-Score PSI", theme=theme),
-                config=C.PLOTLY_CONFIG,
-                **C.STRETCH,
+            C.render_plotly(
+                C.psi_gauge(cc["prediction_drift"]["psi"], "Prediction-Score PSI", theme=theme)
             )
             C.status_banner(
                 "DATASET DRIFT DETECTED" if cc["dataset_drift"] else "DATASET REGIME STABLE",
@@ -655,10 +652,8 @@ with t4:
 
         a, b = st.columns([1.05, 1.35])
         with a:
-            st.plotly_chart(
-                C.psi_gauge(worst["psi"], f"Worst Feature PSI · {worst['name']}", theme=theme),
-                config=C.PLOTLY_CONFIG,
-                **C.STRETCH,
+            C.render_plotly(
+                C.psi_gauge(worst["psi"], f"Worst Feature PSI · {worst['name']}", theme=theme)
             )
         with b:
             C.status_banner(
