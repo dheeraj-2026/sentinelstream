@@ -120,12 +120,31 @@ def test_visual_audit_formatting_and_waterfall_anchors():
     assert vol_fig.data[0].type == "bar"
     assert list(vol_fig.data[0].x) == ["Hr 379"]
     assert vol_fig.layout.yaxis.range[0] == 0
+    assert vol_fig.layout.autosize is False
+    assert isinstance(vol_fig.layout.height, int)
 
     alr_fig = C.alert_bars([379], [0])
     assert alr_fig.data[0].type == "bar"
     assert list(alr_fig.data[0].x) == ["Hr 379"]
     assert alr_fig.layout.yaxis.range[0] == 0
     assert alr_fig.layout.yaxis.range[1] >= 1
+    assert alr_fig.layout.autosize is False
+
+    cm_fig = C.confusion_heatmap({"tn": 900, "fp": 10, "fn": 5, "tp": 25}, "lightgbm")
+    assert cm_fig.layout.autosize is False
+    assert cm_fig.layout.height == 310
+
+    sg_fig = C.shap_global_bar([{"name": f"f{i}", "mean_abs_shap": 0.1 * i} for i in range(12)])
+    assert sg_fig.layout.autosize is False
+    assert sg_fig.layout.height == 460
+
+    # Ensure zero height: auto or contain: none rules remain on stPlotlyChart in CSS
+    for css_src in (
+        (APP_DIR / "themes.py").read_text(encoding="utf-8"),
+        (APP_DIR / "components.py").read_text(encoding="utf-8"),
+    ):
+        assert "contain: none" not in css_src
+        assert "height: auto !important" not in css_src
 
 
 def test_psi_gauge_expands_dynamically_beyond_one_and_cwd_safe_boot(monkeypatch, tmp_path):
