@@ -326,3 +326,22 @@ def test_same_step_tie_order_does_not_leak_features(synthetic_raw_df: pd.DataFra
         rtol=1e-6,
         atol=1e-6,
     )
+
+
+def test_stream_simulator_rejects_forbidden_column_and_normalizes_order(featured_df: pd.DataFrame):
+    from data.stream_simulator import REQUIRED_STREAM_COLUMNS, StreamSimulator
+
+    sample = featured_df.head(20).copy()
+
+    # Reject forbidden post-authorization column with ValueError.
+    with_forbidden = sample.copy()
+    with_forbidden["newbalanceOrig"] = 0.0
+    with pytest.raises(ValueError, match="Unexpected/forbidden"):
+        StreamSimulator(with_forbidden)
+
+    # Normalize reordered columns to canonical REQUIRED_STREAM_COLUMNS order.
+    reversed_cols = list(reversed(REQUIRED_STREAM_COLUMNS))
+    reordered = sample.loc[:, reversed_cols]
+    sim = StreamSimulator(reordered)
+    first_batch = next(sim.iter_batches(batch_size=10))
+    assert list(first_batch.columns) == list(REQUIRED_STREAM_COLUMNS)

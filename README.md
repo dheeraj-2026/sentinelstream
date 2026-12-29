@@ -1,6 +1,6 @@
 # SentinelStream
 
-> A research-grade prototype of a real-time payment fraud detection engine.
+> A research-grade prototype of a real-time payment fraud detection engine (`v1.0.0`).
 > Technical contract and design details: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ---
@@ -15,17 +15,17 @@ It is built and tested on **PaySim**, a public synthetic dataset of **6,362,620*
 
 ---
 
-## 2. What Is Done So Far (Verified on `main`)
+## 2. Milestones Complete (5/5 Verified on `main`)
 
-| Milestone | Status |
-|---|---|
-| High-speed C++17 feature engine (12 features, Python bindings, parity tests) | ✅ Done on `main` |
-| Leak-free chronological data pipeline on PaySim | ✅ Done on `main` |
-| 4-model ML benchmark + stabilized LightGBM (primary model) | ✅ Done on `main` |
-| Automated quality guardrails (45 `pytest` tests, all passing) | ✅ Done on `main` |
-| Explainability (SHAP) + drift monitoring (PSI/KS) — `feat/xai-drift` | ✅ Done on `main` |
-| Stream simulator + exploratory data analysis — `feat/data-pipeline` | 🔄 In progress (no unmerged commits yet) |
-| 4-tab Streamlit Command Center — `feat/ui-deploy` | 🔄 In progress (no unmerged commits yet) |
+| # | Milestone | Scope | Status |
+|---|---|---|---|
+| 1 | High-speed C++17 feature engine | `cpp_engine/` — 12 features, OpenMP parallelization, zero-copy Python bindings, benchmark | ✅ Done & Merged |
+| 2 | Leak-free data pipeline, simulator & EDA | `data/` — chronological PaySim split, `stream_simulator.py`, `eda_audit.py` | ✅ Done & Merged |
+| 3 | 4-model ML benchmark + stabilized LightGBM | `ml/` — Isolation Forest, Logistic Regression, Random Forest, LightGBM (primary) | ✅ Done & Merged |
+| 4 | Explainability (SHAP) & drift monitoring | `xai_drift/` — global/local TreeSHAP, PSI/KS drift reports, `inject_drift` | ✅ Done & Merged |
+| 5 | 4-tab Streamlit Command Center & theme | `app/` & `.streamlit/config.toml` — Live Stream, Model Comparison, Explainability, Drift Monitor | ✅ Done & Merged |
+
+All **51 / 51 `pytest` tests** pass across 6 test suites (0 failed, 0 skipped).
 
 ### 2.1 High-speed C++17 feature engine — `cpp_engine/`
 
@@ -43,18 +43,19 @@ It is built and tested on **PaySim**, a public synthetic dataset of **6,362,620*
 
 C++ and Python outputs match to within 2.8 × 10⁻¹⁴ (floating-point noise).
 
-### 2.2 Leak-free data pipeline — `data/`
+### 2.2 Leak-free data pipeline, stream simulator & EDA audit — `data/`
 
 - All 6,362,620 PaySim rows are sorted by time and split **chronologically** (the model is always tested on the *future*, never on a random shuffle). Source: `data/split_metadata.json`.
 
-| Split | Rows | Fraud cases | Time steps (hours) |
-|---|---:|---:|---|
-| Train | 4,463,587 | 3,643 | 1–323 |
-| Validation | 980,416 | 564 | 324–378 |
-| Test | 918,617 | 4,006 | 379–743 |
+| Split | Rows | Fraud cases | Fraud rate | Time steps (hours) |
+|---|---:|---:|---:|---|
+| Train | 4,463,587 | 3,643 | 0.082% | 1–323 |
+| Validation | 980,416 | 564 | 0.058% | 324–378 |
+| Test | 918,617 | 4,006 | 0.436% | 379–743 |
 
-- Post-transaction fields (`newbalanceOrig`, `newbalanceDest`) and the simulator's own rule flag (`isFlaggedFraud`) are **banned**; a test fails if they ever reach the model.
-- A small tracked sample, `data/demo_stream.parquet` (99,325 test-period rows, 38 fraud), lets the future app run without the full dataset.
+- **EDA audit (`data/eda_audit.py`, `data/eda_audit_summary.json`):** Highlights a **`5.343×` train-to-test fraud shift ratio** (`0.082%` train vs. `0.436%` test; `0.129%` overall), underscoring why chronological evaluation and drift monitoring are required instead of random train/test splits. The tracked demo stream (`data/demo_stream.parquet`, 99,325 rows across steps 379–382, 38 frauds) has zero missing values, matches the exact canonical feature schema, and spans transaction amounts from median `62,099` (mean `134,220`, p95 `411,780`, max `8,317,724`).
+- **Stream simulator (`data/stream_simulator.py`):** Replays `data/demo_stream.parquet` chronologically by fixed batch or hourly step while strictly validating schema, dtypes, finiteness, monotonic `step` order, and absence of forbidden columns.
+- Post-transaction fields (`newbalanceOrig`, `newbalanceDest`) and the simulator's own rule flag (`isFlaggedFraud`) are **banned**; automated tests fail if they ever reach the model or simulator.
 
 ### 2.3 Four-model benchmark + stabilized LightGBM — `ml/`
 
@@ -76,22 +77,27 @@ Results on the **held-out test period**, from `ml/artifacts/model_comparison.jso
 - **Global & local SHAP** (`xai_drift/shap_explainer.py`, `xai_drift/outputs/shap_global.json`): TreeSHAP over the primary LightGBM model (500 train background samples) ranks `is_merchant_dest` (#1, mean |SHAP| `1.334`), `type_code` (#2, `0.882`), and `oldbalanceOrg` (#3, `0.588`) as the top global drivers, and supports live single-transaction explanations (~10 ms/row) for the dashboard.
 - **PSI / KS drift monitoring** (`xai_drift/drift_monitor.py`, `xai_drift/outputs/drift_report.json`): Compares full `val` (980,416 rows) and `test` (918,617 rows) splits against `train` across all 12 features plus prediction scores. Only `time_since_last_dest_tx` triggers a PSI alert (`val = 0.268`, `test = 0.647`, reflecting longer inter-transaction gaps in later hours), while `hour_of_day` is a `warn` on `test` (`0.112`); `dataset_drift` remains `false` on both splits (`< 3` alert features). Includes an `inject_drift` helper for interactive dashboard stress-testing.
 
-### 2.5 Automated quality guardrails — `tests/`
+### 2.5 4-Tab Streamlit Command Center — `app/`
 
-**45 / 45 `pytest` tests pass** on `main`:
+Built with Streamlit and Plotly (`app/dashboard.py`, `app/components.py`, `.streamlit/config.toml`), running entirely from tracked repository artifacts (no git-ignored PaySim CSV or full Parquet splits required):
+
+1. **Live Stream** — Replays `data/demo_stream.parquet` chronologically through `StreamSimulator` and the LightGBM model with sidebar Step / Reset / Auto-play controls, running KPI cards, hourly transaction volume & alert charts, and a live flagged-alerts table.
+2. **Model Comparison** — Displays held-out test metrics from `ml/artifacts/model_comparison.json`, selectable metric comparison bars, a live demo-stream PR curve, all four confusion matrices, and the C++ OpenMP speedup chart (`cpp_engine/benchmark_results.json`).
+3. **Explainability** — Visualizes global mean |SHAP| feature importance (`xai_drift/outputs/shap_global.json`) alongside live single-transaction TreeSHAP waterfall explanations (`SentinelShapExplainer`, with built-in LightGBM TreeSHAP fallback).
+4. **Drift Monitor** — Shows precomputed train-vs-val/test PSI gauges and KS feature tables (`xai_drift/outputs/drift_report.json`) plus an interactive drift stress-test slider (`xai_drift.inject_drift`) that recomputes feature PSI/KS and alert status on demand.
+
+### 2.6 Automated quality guardrails — `tests/`
+
+**51 / 51 `pytest` tests pass** on `main` (0 failed, 0 skipped):
 
 | File | Tests | What it checks |
 |---|---:|---|
 | `tests/test_cpp_parity.py` | 24 | C++ matches Python, zero-copy calls, ABI/error handling |
-| `tests/test_no_leakage.py` | 8 | Chronological split, banned features, causality |
+| `tests/test_no_leakage.py` | 11 | Chronological split, banned features, causality, `StreamSimulator` schema & column normalization |
 | `tests/test_drift.py` | 6 | PSI/KS drift stability, `inject_drift`, schema validation (§5c) |
 | `tests/test_ml_pipeline.py` | 4 | Model artifacts + JSON Schema (Draft 2020-12) validation (§5a) |
 | `tests/test_shap.py` | 3 | Single-row TreeSHAP + global SHAP schema validation (§5b) |
-
-### 2.6 Next milestones (branches not yet merged into `main`)
-
-- **Stream simulator & EDA** (`feat/data-pipeline`): replay transactions as a live stream and document data exploration.
-- **Streamlit Command Center** (`feat/ui-deploy`): 4 tabs — Live Stream, Model Comparison, Explainability, Drift Monitor.
+| `tests/test_ui.py` | 3 | Streamlit `AppTest` 4-tab boot, stream stepping & drift injection, zero git-ignored data deps |
 
 ---
 
@@ -112,7 +118,7 @@ Results on the **held-out test period**, from `ml/artifacts/model_comparison.jso
 
 ---
 
-## 4. Quick Start (Run Locally & Verify)
+## 4. Quick Start (Launch Dashboard & Verify)
 
 Requires Python 3.10+ (developed on Python 3.12).
 
@@ -131,15 +137,22 @@ source .venv/bin/activate
 # 3. Install dependencies
 pip install -r requirements.txt
 
-# 4. (Optional) Build the C++ library — without it, the 24 C++ parity tests are skipped
+# 4. Launch the 4-tab Streamlit Command Center (no dataset download required)
+streamlit run app/dashboard.py
+```
+
+**Run tests & optional C++ build:**
+
+```bash
+# (Optional) Build the C++ library — without it, the 24 C++ parity tests are skipped
 # Windows (MSYS2 UCRT64 shell): bash cpp_engine/build_win.sh
 # Linux:                        bash cpp_engine/build_linux.sh
 
-# 5. Run the test suite (expect 45 passed with the C++ library built)
+# Run the full test suite (expect 51 passed with the C++ library built)
 pytest -v
 ```
 
-**Inspect the existing results (no dataset download needed):**
+**Inspect the committed artifacts (no dataset download needed):**
 
 ```bash
 # Test-period AUPRC for all four models
@@ -148,8 +161,8 @@ python -c "import json; d=json.load(open('ml/artifacts/model_comparison.json'));
 # Top 3 global SHAP features and test-split drift status
 python -c "import json; s=json.load(open('xai_drift/outputs/shap_global.json')); d=json.load(open('xai_drift/outputs/drift_report.json')); print('Top SHAP:', [(f['name'], f['mean_abs_shap']) for f in s['features'][:3]]); print('Drift:', [(c['target'], c['dataset_drift']) for c in d['comparisons']])"
 
-# Tracked demo stream: shape and fraud count
-python -c "import pandas as pd; df=pd.read_parquet('data/demo_stream.parquet'); print(df.shape, int(df['isFraud'].sum()))"
+# EDA audit summary & demo stream stats
+python -c "import json; e=json.load(open('data/eda_audit_summary.json')); print('Train->Test fraud shift:', e['paysim_reference_rates']['test_to_train_shift_ratio'], 'x | Demo rows:', e['demo_stream']['n_rows'], '| Frauds:', e['demo_stream']['fraud_count'])"
 
 # Re-run the C++ vs. Python benchmark (needs the C++ library; overwrites cpp_engine/benchmark_results.json)
 python cpp_engine/benchmark.py
@@ -169,10 +182,11 @@ python -m xai_drift.generate_reports
 
 | Path | Contents |
 |---|---|
-| `cpp_engine/` | `feature_extractor.cpp`, build scripts, `wrapper.py`, `benchmark.py`, `benchmark_results.json` |
-| `data/` | `prepare_dataset.py`, `split_metadata.json`, `demo_stream.parquet` |
+| `app/` | `dashboard.py` (4-tab Command Center), `components.py` (reusable Plotly charts & KPI/table widgets) |
+| `.streamlit/` | `config.toml` (dark theme configuration for local & Streamlit Community Cloud deployment) |
+| `cpp_engine/` | `feature_extractor.cpp`, `build_win.sh`, `build_linux.sh`, `wrapper.py`, `benchmark.py`, `benchmark_results.json` |
+| `data/` | `prepare_dataset.py`, `stream_simulator.py`, `eda_audit.py`, `eda_audit_summary.json`, `split_metadata.json`, `demo_stream.parquet` |
 | `ml/` | `train.py`, `evaluate.py`, `artifacts/lightgbm_model.txt`, `artifacts/model_comparison.json` |
 | `xai_drift/` | `drift_monitor.py`, `shap_explainer.py`, `generate_reports.py`, `outputs/drift_report.json`, `outputs/shap_global.json` |
-| `tests/` | `test_cpp_parity.py`, `test_no_leakage.py`, `test_ml_pipeline.py`, `test_drift.py`, `test_shap.py` |
-| `app/` | Placeholder on `main`; work lives on `feat/ui-deploy` |
+| `tests/` | `test_cpp_parity.py`, `test_no_leakage.py`, `test_ml_pipeline.py`, `test_drift.py`, `test_shap.py`, `test_ui.py` |
 | `ARCHITECTURE.md` | Feature contract, C ABI, split rules, JSON schemas |
