@@ -23,9 +23,9 @@ It is built and tested on **PaySim**, a public synthetic dataset of **6,362,620*
 | 2 | Leak-free data pipeline, simulator & EDA | `data/` — chronological PaySim split, `stream_simulator.py`, `eda_audit.py` | ✅ Done & Merged |
 | 3 | 4-model ML benchmark + stabilized LightGBM | `ml/` — Isolation Forest, Logistic Regression, Random Forest, LightGBM (primary) | ✅ Done & Merged |
 | 4 | Explainability (SHAP) & drift monitoring | `xai_drift/` — global/local TreeSHAP, PSI/KS drift reports, `inject_drift` | ✅ Done & Merged |
-| 5 | 4-tab Streamlit Command Center & theme | `app/` & `.streamlit/config.toml` — Live Stream, Model Comparison, Explainability, Drift Monitor | ✅ Done & Merged |
+| 5 | 5-tab Streamlit Command Center & themes | `app/` & `.streamlit/config.toml` — 4 synchronized themes, Overview, Live Stream, Model Comparison, Explainability, Drift Monitor | ✅ Done & Merged |
 
-All **51 / 51 `pytest` tests** pass across 6 test suites (0 failed, 0 skipped).
+All **54 / 54 `pytest` tests** pass across 6 test suites (0 failed, 0 skipped).
 
 ### 2.1 High-speed C++17 feature engine — `cpp_engine/`
 
@@ -77,18 +77,19 @@ Results on the **held-out test period**, from `ml/artifacts/model_comparison.jso
 - **Global & local SHAP** (`xai_drift/shap_explainer.py`, `xai_drift/outputs/shap_global.json`): TreeSHAP over the primary LightGBM model (500 train background samples) ranks `is_merchant_dest` (#1, mean |SHAP| `1.334`), `type_code` (#2, `0.882`), and `oldbalanceOrg` (#3, `0.588`) as the top global drivers, and supports live single-transaction explanations (~10 ms/row) for the dashboard.
 - **PSI / KS drift monitoring** (`xai_drift/drift_monitor.py`, `xai_drift/outputs/drift_report.json`): Compares full `val` (980,416 rows) and `test` (918,617 rows) splits against `train` across all 12 features plus prediction scores. Only `time_since_last_dest_tx` triggers a PSI alert (`val = 0.268`, `test = 0.647`, reflecting longer inter-transaction gaps in later hours), while `hour_of_day` is a `warn` on `test` (`0.112`); `dataset_drift` remains `false` on both splits (`< 3` alert features). Includes an `inject_drift` helper for interactive dashboard stress-testing.
 
-### 2.5 4-Tab Streamlit Command Center — `app/`
+### 2.5 5-Tab Streamlit Command Center — `app/`
 
-Built with Streamlit and Plotly (`app/dashboard.py`, `app/components.py`, `.streamlit/config.toml`), running entirely from tracked repository artifacts (no git-ignored PaySim CSV or full Parquet splits required):
+Built with Streamlit and Plotly (`app/dashboard.py`, `app/components.py`, `app/themes.py`, `.streamlit/config.toml`), running entirely from tracked repository artifacts (no git-ignored PaySim CSV or full Parquet splits required). Includes a synchronized **4-theme design token system** (**Warm Ledger** default editorial cream/terracotta, **Obsidian Ops** dark carbon, **Paper Slate** institutional light mode, and **Quant Terminal** charcoal/tungsten) with responsive tablet/mobile breakpoints, theme-synchronized Plotly charts (`style_plotly`), and an Executive Command Bar sourced directly from loaded model/benchmark artifacts:
 
-1. **Live Stream** — Replays `data/demo_stream.parquet` chronologically through `StreamSimulator` and the LightGBM model with sidebar Step / Reset / Auto-play controls, running KPI cards, hourly transaction volume & alert charts, and a live flagged-alerts table.
-2. **Model Comparison** — Displays held-out test metrics from `ml/artifacts/model_comparison.json`, selectable metric comparison bars, a live demo-stream PR curve, all four confusion matrices, and the C++ OpenMP speedup chart (`cpp_engine/benchmark_results.json`).
-3. **Explainability** — Visualizes global mean |SHAP| feature importance (`xai_drift/outputs/shap_global.json`) alongside live single-transaction TreeSHAP waterfall explanations (`SentinelShapExplainer`, with built-in LightGBM TreeSHAP fallback).
-4. **Drift Monitor** — Shows precomputed train-vs-val/test PSI gauges and KS feature tables (`xai_drift/outputs/drift_report.json`) plus an interactive drift stress-test slider (`xai_drift.inject_drift`) that recomputes feature PSI/KS and alert status on demand.
+1. **Overview** — Plain-English executive landing page framed around instant digital payment rails (UPI, IMPS, NEFT), with a 4-card human-impact KPI strip (C++17 speed, frauds intercepted, customer friction per 10k legit transfers, live TreeSHAP audit latency), a 4-step visual pre-authorization pipeline, a guided tab map, and a collapsible plain-English risk/ML glossary.
+2. **Live Stream** — Replays `data/demo_stream.parquet` chronologically through `StreamSimulator` and the LightGBM model with both sidebar and mobile-friendly inline Step / Reset controls, equal-height tabular KPI cards, an uncluttered Step 0 buffer summary (with the 12-signal schema in an expander), hourly volume & alert charts, and a live blocked-alerts queue.
+3. **Model Comparison** — Displays held-out test metrics from `ml/artifacts/model_comparison.json`, selectable metric comparison bars, a live 4-hour demo-stream PR curve with an explicit sample-vs-full-test AUPRC explanation, a spacious 2×2 confusion-matrix grid with banking translations, and the C++17 OpenMP speedup benchmark (`cpp_engine/benchmark_results.json`).
+4. **Explainability** — Visualizes global mean |SHAP| feature importance (`xai_drift/outputs/shap_global.json`) alongside live single-transaction TreeSHAP waterfalls (neutral stone baseline/final anchors, crimson fraud pushes, emerald legit pushes), a plain-English customer-friction Decision Summary, and decoded feature values.
+5. **Drift Monitor** — Shows precomputed train-vs-validation/future-test PSI gauges and formatted KS feature tables (`xai_drift/outputs/drift_report.json`) plus an interactive drift stress-test slider (`xai_drift.inject_drift`) with centered, dynamically scaled PSI gauges.
 
 ### 2.6 Automated quality guardrails — `tests/`
 
-**51 / 51 `pytest` tests pass** on `main` (0 failed, 0 skipped):
+**54 / 54 `pytest` tests pass** on `main` (0 failed, 0 skipped):
 
 | File | Tests | What it checks |
 |---|---:|---|
@@ -97,7 +98,7 @@ Built with Streamlit and Plotly (`app/dashboard.py`, `app/components.py`, `.stre
 | `tests/test_drift.py` | 6 | PSI/KS drift stability, `inject_drift`, schema validation (§5c) |
 | `tests/test_ml_pipeline.py` | 4 | Model artifacts + JSON Schema (Draft 2020-12) validation (§5a) |
 | `tests/test_shap.py` | 3 | Single-row TreeSHAP + global SHAP schema validation (§5b) |
-| `tests/test_ui.py` | 3 | Streamlit `AppTest` 4-tab boot, stream stepping & drift injection, zero git-ignored data deps |
+| `tests/test_ui.py` | 6 | Streamlit `AppTest` 5-tab boot, sidebar + inline stepping & drift injection, 4-theme switching, visual audit formatting & waterfall anchors, dynamic PSI gauge & CWD-safe boot, zero git-ignored data deps |
 
 ---
 
@@ -137,7 +138,7 @@ source .venv/bin/activate
 # 3. Install dependencies
 pip install -r requirements.txt
 
-# 4. Launch the 4-tab Streamlit Command Center (no dataset download required)
+# 4. Launch the 5-tab Streamlit Command Center (no dataset download required)
 streamlit run app/dashboard.py
 ```
 
@@ -148,7 +149,7 @@ streamlit run app/dashboard.py
 # Windows (MSYS2 UCRT64 shell): bash cpp_engine/build_win.sh
 # Linux:                        bash cpp_engine/build_linux.sh
 
-# Run the full test suite (expect 51 passed with the C++ library built)
+# Run the full test suite (expect 54 passed with the C++ library built)
 pytest -v
 ```
 
@@ -182,8 +183,8 @@ python -m xai_drift.generate_reports
 
 | Path | Contents |
 |---|---|
-| `app/` | `dashboard.py` (4-tab Command Center), `components.py` (reusable Plotly charts & KPI/table widgets) |
-| `.streamlit/` | `config.toml` (dark theme configuration for local & Streamlit Community Cloud deployment) |
+| `app/` | `dashboard.py` (5-tab Command Center), `components.py` (theme-synchronized Plotly charts & hairline KPI/table widgets), `themes.py` (4 synchronized themes + responsive breakpoints: Warm Ledger [default], Obsidian Ops, Paper Slate, Quant Terminal) |
+| `.streamlit/` | `config.toml` (default Warm Ledger cream theme synced for zero-flash startup locally & on Streamlit Community Cloud) |
 | `cpp_engine/` | `feature_extractor.cpp`, `build_win.sh`, `build_linux.sh`, `wrapper.py`, `benchmark.py`, `benchmark_results.json` |
 | `data/` | `prepare_dataset.py`, `stream_simulator.py`, `eda_audit.py`, `eda_audit_summary.json`, `split_metadata.json`, `demo_stream.parquet` |
 | `ml/` | `train.py`, `evaluate.py`, `artifacts/lightgbm_model.txt`, `artifacts/model_comparison.json` |
