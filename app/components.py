@@ -22,7 +22,29 @@ from themes import (
 # Streamlit >=1.50 wants width="stretch"; older versions want use_container_width=True
 _v = tuple(int(x) for x in st.__version__.split(".")[:2] if x.isdigit())
 STRETCH = {"width": "stretch"} if _v >= (1, 50) else {"use_container_width": True}
-PLOTLY_CONFIG = {"displayModeBar": False, "responsive": True}
+PLOTLY_CONFIG = {"displayModeBar": False, "responsive": False}
+
+
+def render_plotly(fig: go.Figure, host=None) -> None:
+    """Render a Plotly figure with responsive width and strictly locked static pixel height."""
+    target = host if host is not None else st
+    fixed_height = int(fig.layout.height or 340)
+    fig.update_layout(height=fixed_height, autosize=False)
+    if _v >= (1, 50):
+        target.plotly_chart(
+            fig,
+            width="stretch",
+            height=fixed_height,
+            theme=None,
+            config=PLOTLY_CONFIG,
+        )
+    else:
+        target.plotly_chart(
+            fig,
+            use_container_width=True,
+            theme=None,
+            config=PLOTLY_CONFIG,
+        )
 
 FEATURES = [
     "amount",
@@ -361,26 +383,14 @@ def inject_css(theme: Theme | str | None = None) -> None:
             font-size: 0.73rem !important;
         }}
 
-        /* Plotly & DataFrame hairline containers — zero wrapper padding prevents Streamlit contain:size scrollbars */
-        [data-testid="stElementContainer"]:has([data-testid="stPlotlyChart"]),
-        [data-testid="stFullScreenFrame"]:has([data-testid="stPlotlyChart"]) {{
-            overflow: hidden !important;
-        }}
+        /* Plotly & DataFrame containers — keep native Streamlit height/containment untouched to prevent ResizeObserver loops */
         [data-testid="stPlotlyChart"] {{
-            background-color: var(--ss-card-bg);
-            border: 1px solid var(--ss-border);
+            padding: 0;
+            box-sizing: border-box;
             border-radius: 6px;
-            padding: 0 !important;
-            contain: none !important;
-            height: auto !important;
-            overflow: hidden !important;
-            box-sizing: border-box !important;
-        }}
-        [data-testid="stPlotlyChart"] > div,
-        [data-testid="stPlotlyChart"] .js-plotly-plot,
-        [data-testid="stPlotlyChart"] .plot-container,
-        [data-testid="stPlotlyChart"] .svg-container {{
-            overflow: hidden !important;
+            outline: 1px solid var(--ss-border);
+            outline-offset: -1px;
+            overflow: hidden;
         }}
         [data-testid="stDataFrame"] {{
             border: 1px solid var(--ss-border) !important;
@@ -1206,15 +1216,18 @@ def style_plotly(
     fig: go.Figure,
     theme: Theme | str | None = None,
     *,
-    height: int | None = 310,
+    height: int | None = 340,
     hovermode: str | None = None,
 ) -> go.Figure:
-    """Apply active theme tokens (surfaces, fonts, axis hairlines, automargins, hover) to a Plotly figure."""
+    """Apply active theme tokens and lock static figure height so charts never drift vertically."""
     t = _resolve_theme(theme)
+    fixed_height = int(height if height is not None else (fig.layout.height or 340))
     layout_updates: dict = dict(
         template=t.plotly_template,
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
+        autosize=False,
+        height=fixed_height,
+        paper_bgcolor=t.card_bg,
+        plot_bgcolor=t.card_bg,
         colorway=list(t.colorway),
         font=dict(family=FONT_SANS, color=t.text_primary, size=12),
         title=dict(
@@ -1222,7 +1235,7 @@ def style_plotly(
             x=0.02,
             xanchor="left",
         ),
-        margin=dict(l=24, r=28, t=50, b=48),
+        margin=dict(l=26, r=28, t=50, b=50),
         legend=dict(
             bgcolor="rgba(0,0,0,0)",
             borderwidth=0,
@@ -1239,8 +1252,6 @@ def style_plotly(
             font=dict(family=FONT_MONO, size=11, color=t.text_primary),
         ),
     )
-    if height is not None:
-        layout_updates["height"] = height
     if hovermode is not None:
         layout_updates["hovermode"] = hovermode
 
@@ -1300,7 +1311,8 @@ def volume_line(
         xaxis_title="Chronological hour step",
         yaxis_title="Transactions",
     )
-    style_plotly(fig, t, height=315, hovermode="x unified")
+    style_plotly(fig, t, height=325, hovermode="x unified")
+    fig.update_layout(margin=dict(l=28, r=28, t=52, b=54))
     fig.update_xaxes(type="category")
     fig.update_yaxes(rangemode="tozero", range=[0, y_top])
     return fig
@@ -1338,7 +1350,8 @@ def alert_bars(
         xaxis_title="Chronological hour step",
         yaxis_title="Blocked alerts",
     )
-    style_plotly(fig, t, height=315, hovermode="x unified")
+    style_plotly(fig, t, height=325, hovermode="x unified")
+    fig.update_layout(margin=dict(l=28, r=28, t=52, b=54))
     fig.update_xaxes(type="category")
     y_kwargs: dict = dict(rangemode="tozero", range=[0, y_top])
     if y_top <= 10:
@@ -1392,8 +1405,8 @@ def pr_curve(
         yaxis_range=[0, 1.04],
         xaxis_range=[0, 1.0],
     )
-    style_plotly(fig, t, height=350, hovermode="x unified")
-    fig.update_layout(margin=dict(l=26, r=28, t=50, b=58))
+    style_plotly(fig, t, height=360, hovermode="x unified")
+    fig.update_layout(margin=dict(l=28, r=28, t=52, b=60))
     return fig
 
 
@@ -1424,8 +1437,8 @@ def metric_bars(
         title=f"{metric.upper()} Comparison (Full Held-Out {split.title()} Split)",
         yaxis_range=[0, 1.18],
     )
-    style_plotly(fig, t, height=350, hovermode="x unified")
-    fig.update_layout(margin=dict(l=26, r=26, t=50, b=64))
+    style_plotly(fig, t, height=360, hovermode="x unified")
+    fig.update_layout(margin=dict(l=28, r=28, t=52, b=66))
     fig.update_xaxes(automargin=True)
     return fig
 
@@ -1465,8 +1478,8 @@ def confusion_heatmap(
         )
     )
     fig.update_layout(title=label, yaxis_autorange="reversed")
-    style_plotly(fig, t, height=290)
-    fig.update_layout(margin=dict(l=30, r=36, t=50, b=56))
+    style_plotly(fig, t, height=310)
+    fig.update_layout(margin=dict(l=32, r=36, t=52, b=58))
     fig.update_xaxes(showgrid=False, automargin=True)
     fig.update_yaxes(showgrid=False, automargin=True)
     return fig
@@ -1501,8 +1514,8 @@ def speedup_bars(
         yaxis_title="Speedup factor (×)",
         yaxis_range=[0, peak * 1.22],
     )
-    style_plotly(fig, t, height=330, hovermode="x unified")
-    fig.update_layout(margin=dict(l=26, r=28, t=50, b=54))
+    style_plotly(fig, t, height=340, hovermode="x unified")
+    fig.update_layout(margin=dict(l=28, r=28, t=52, b=58))
     return fig
 
 
@@ -1533,8 +1546,8 @@ def shap_global_bar(
         xaxis_title="Average magnitude of impact on risk score (mean |SHAP|)",
         xaxis_range=[0, max_v * 1.18],
     )
-    style_plotly(fig, t, height=425)
-    fig.update_layout(margin=dict(l=28, r=42, t=50, b=52))
+    style_plotly(fig, t, height=460)
+    fig.update_layout(margin=dict(l=32, r=46, t=52, b=56))
     fig.update_xaxes(automargin=True, title_standoff=12)
     fig.update_yaxes(automargin=True)
     return fig
@@ -1621,8 +1634,8 @@ def shap_waterfall(
         title="Payment Score Breakdown (Stone = Baseline/Final · Crimson = Fraud Push · Emerald = Legit Push)",
         yaxis_title="Log-odds score",
     )
-    style_plotly(fig, t, height=415)
-    fig.update_layout(margin=dict(l=28, r=46, t=50, b=68))
+    style_plotly(fig, t, height=435)
+    fig.update_layout(margin=dict(l=30, r=48, t=52, b=76))
     fig.update_xaxes(tickangle=-16, automargin=True)
     fig.update_yaxes(automargin=True)
     return fig
@@ -1686,8 +1699,8 @@ def psi_gauge(
         )
     )
     fig.update_layout(title=title)
-    style_plotly(fig, t, height=255)
-    fig.update_layout(margin=dict(l=26, r=30, t=48, b=18))
+    style_plotly(fig, t, height=265)
+    fig.update_layout(margin=dict(l=26, r=30, t=50, b=22))
     return fig
 
 

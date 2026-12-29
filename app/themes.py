@@ -335,25 +335,6 @@ def responsive_layout_css() -> str:
             display: none !important;
         }
 
-        /* Eliminate stray vertical scrollbars on all Streamlit 1.68 Plotly wrappers */
-        [data-testid="stElementContainer"]:has([data-testid="stPlotlyChart"]),
-        [data-testid="stFullScreenFrame"]:has([data-testid="stPlotlyChart"]) {
-            overflow: hidden !important;
-        }
-        [data-testid="stPlotlyChart"] {
-            padding: 0 !important;
-            contain: none !important;
-            height: auto !important;
-            overflow: hidden !important;
-            box-sizing: border-box !important;
-        }
-        [data-testid="stPlotlyChart"] > div,
-        [data-testid="stPlotlyChart"] .js-plotly-plot,
-        [data-testid="stPlotlyChart"] .plot-container,
-        [data-testid="stPlotlyChart"] .svg-container {
-            overflow: hidden !important;
-        }
-
         @media (max-width: 900px) {
             [data-testid="stMainBlockContainer"],
             .main .block-container {
